@@ -103,7 +103,7 @@ apps/
   web/        Next.js 16 + React 19 + Tailwind CSS v4 dashboard & API routes
 packages/
   shared/     Types, scoring methodology, report comparison, URL/IP validators
-  core/       Independent crawler, SSRF guard, Playwright/axe runner, 24 rules, PDF/CSV/JSON exporters
+  core/       Independent crawler, SSRF guard, Playwright/axe runner, 28 rules, PDF/CSV/JSON exporters
   cli/        Commander-based CLI (`shopaudit`)
 docs/         Architecture, adding rules, API, CLI, scoring, deployment, OSS maintenance guides
 examples/     Sample audit report fixtures (clearly labeled as illustrative examples)
@@ -117,6 +117,8 @@ examples/     Sample audit report fixtures (clearly labeled as illustrative exam
 - **Respectful Crawling:** Reads `robots.txt`, bounds crawl depth (`maxPages`, `maxConcurrency`), enforces request timeouts and response byte limits, and never bypasses storefront passwords or logins.
 - **No Fabricated Measurements:** If Chromium or a Google PageSpeed Insights API key is unavailable, browser-dependent rules report `status: "unknown"` with the exact reason rather than guessing or fabricating scores.
 - **Manual Accessibility Review:** Automated checks catch structural WCAG barriers (~30–50% of criteria). ShopAudit always includes a manual review checklist for keyboard flows, screen-reader announcements, and alt-text quality.
+
+For theme CI, see [the reusable GitHub Action](docs/GITHUB_ACTION.md).
 
 See [SECURITY.md](SECURITY.md) and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for self-hosting details and limitations.
 

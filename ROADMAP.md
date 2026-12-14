@@ -25,9 +25,9 @@ ShopAudit is developed in transparent phases. This roadmap tracks genuine upcomi
 - GitHub Actions CI, issue/PR templates, Dockerfile, and deployment guide
 - Modular rule authoring guide (`docs/ADDING_RULES.md`)
 
-## Phase 5 — Upcoming Community & Ecosystem Work (Planned)
-- **Additional Rules**: Twitter/X Card tags, favicon verification, `hreflang` validation for Shopify Markets, HTML payload bloat rule.
-- **GitHub Action**: Official reusable GitHub Action wrapper so Shopify theme repositories can run `shopaudit --fail-on critical` on preview URLs in PRs.
+## Phase 5 — Community & Ecosystem Work (In Progress)
+- **Additional Rules (Implemented)**: Twitter/X Card tags, favicon verification, `hreflang` validation for Shopify Markets, HTML payload bloat rule.
+- **GitHub Action (Implemented; hosted smoke pending)**: Reusable GitHub Action wrapper so Shopify theme repositories can run `shopaudit --fail-on critical` on preview URLs in PRs.
 - **Shopify Theme Check Companion Guide**: Document pairing ShopAudit (live storefront audit) with `@shopify/theme-check` (static Liquid linting).
 - **Internationalization**: Support localized recommendation text and non-English store heuristics.
 - **Verify npm Package Name & Publish**: Confirm `shopaudit` / `@shopaudit/*` availability on npm before publishing `v0.1.0`.

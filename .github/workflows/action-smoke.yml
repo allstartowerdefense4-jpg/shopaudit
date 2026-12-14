@@ -1,0 +1,28 @@
+name: ShopAudit action smoke test
+on:
+  push:
+    branches: [shopaudit/hosted-smoke]
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Public Shopify storefront or preview URL
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        id: shopaudit
+        with:
+          url: ${{ inputs.url || 'https://www.allbirds.com/' }}
+          max-pages: "3"
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && steps.shopaudit.outputs.report-path != '' }}
+        with:
+          name: shopaudit-report
+          path: ${{ steps.shopaudit.outputs.report-path }}

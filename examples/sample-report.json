@@ -1,0 +1,62 @@
+{
+  "_notice": "ILLUSTRATIVE EXAMPLE REPORT ONLY — Static fixture demonstrating ShopAudit output schema, not a real store audit.",
+  "version": "0.1.0",
+  "id": "example-illustrative-report",
+  "targetUrl": "https://example-store.myshopify.com/",
+  "finalUrl": "https://example-store.myshopify.com/",
+  "createdAt": "2026-12-14T00:00:00.000Z",
+  "shopify": {
+    "isShopify": true,
+    "confidence": "high",
+    "signals": [
+      "Illustrative example signal: cdn.shopify.com assets",
+      "Illustrative example signal: Shopify.theme object"
+    ],
+    "themeName": "Dawn (Example)",
+    "shopDomain": "example-store.myshopify.com"
+  },
+  "crawl": {
+    "startUrl": "https://example-store.myshopify.com/",
+    "normalizedOrigin": "https://example-store.myshopify.com",
+    "startedAt": "2026-12-14T00:00:00.000Z",
+    "completedAt": "2026-12-14T00:00:04.200Z",
+    "durationMs": 4200,
+    "pagesCrawled": 6,
+    "pageLimit": 10,
+    "robotsTxtFound": true,
+    "robotsTxtAllowsCrawl": true,
+    "sitemapFound": true,
+    "sitemapUrlsCount": 24,
+    "playwrightUsed": false,
+    "playwrightSkippedReason": "Illustrative example report (static fixture).",
+    "blockedOrSkippedUrls": []
+  },
+  "score": {
+    "overall": 74,
+    "methodologyVersion": "1.0.0",
+    "categories": {
+      "seo": { "category": "seo", "label": "SEO", "score": 100, "weight": 0.3 },
+      "shopify": { "category": "shopify", "label": "Shopify Best Practices", "score": 38, "weight": 0.3 },
+      "performance": { "category": "performance", "label": "Performance", "score": 45, "weight": 0.2 },
+      "accessibility": { "category": "accessibility", "label": "Accessibility", "score": 100, "weight": 0.2 }
+    },
+    "coveragePercent": 100
+  },
+  "rules": [
+    {
+      "id": "shopify-product-schema",
+      "name": "Product Structured Data & Availability Schema",
+      "category": "shopify",
+      "status": "fail",
+      "severity": "critical",
+      "difficulty": "moderate",
+      "summary": "1 of 2 sampled example product pages is missing offers.availability.",
+      "evidence": [
+        {
+          "url": "https://example-store.myshopify.com/products/canvas-tote",
+          "detail": "Product JSON-LD is missing required field(s): offers.availability"
+        }
+      ]
+    }
+  ]
+}

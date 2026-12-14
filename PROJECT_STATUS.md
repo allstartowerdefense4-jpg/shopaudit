@@ -19,7 +19,8 @@
 - Shopify platform, theme, and domain detection (`detectShopify`).
 - Headless Chromium + `axe-core` runner (`runPlaywrightAudit`) with subresource SSRF route filtering and graceful degradation when Chromium is unavailable.
 - Optional Google PageSpeed Insights v5 client (`gatherCoreWebVitals`) with graceful fallback to Playwright timings or `unavailable`.
-- 24 modular audit rules across SEO (8), Performance (5), Shopify Best Practices (6), and Accessibility (5), all supporting `pass`, `fail`, and `unknown` states.
+- 28 modular audit rules across SEO (9), Performance (6), Shopify Best Practices (8), and Accessibility (5), all supporting `pass`, `fail`, and `unknown` states.
+- X Card metadata, favicon declaration, hreflang markup, and decoded HTML payload budget checks.
 - JSON, CSV (formula-injection safe), and PDF (`pdfkit`) report exporters.
 
 ### CLI (`shopaudit`)
@@ -35,7 +36,7 @@
 - `LICENSE` (MIT), `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `CHANGELOG.md`, `ROADMAP.md`.
 - `/docs/` guides (`ARCHITECTURE.md`, `SCORING.md`, `ADDING_RULES.md`, `CLI.md`, `API.md`, `DEPLOYMENT.md`, `GROWTH_AND_MAINTENANCE.md`).
 - `/examples/sample-report.json` (labeled as illustrative fixture).
-- `.github/workflows/ci.yml`, GitHub issue/PR templates, `Dockerfile`, `docker-compose.yml`.
+- `.github/workflows/ci.yml`, GitHub issue/PR templates, reusable root composite storefront audit action and manual smoke workflow, `Dockerfile`, `docker-compose.yml`.
 
 ## Architecture Decisions
 - **Independent Core Engine**: `@shopaudit/core` has zero dependency on Next.js so it works identically in Node CLI, library consumers, and web API routes.
@@ -51,20 +52,23 @@
 - `pnpm dev` (starts web dashboard on `http://localhost:3000`)
 - `node packages/cli/dist/index.js <url>` (runs CLI directly)
 
-## Test Results
-- `pnpm build`: Passed (shared, core, cli, and Next.js 16 production build).
-- `pnpm typecheck`: Passed across all 4 packages.
-- `pnpm lint`: Passed with 0 errors and 0 warnings.
-- `pnpm test`: 6 test files, 14 tests passed (SSRF/IP validation, scoring & comparison, robots.txt parser, Shopify detection & HTML parser, rule evaluations, JSON/CSV/PDF exporters).
-- Live storefront CLI smoke test (`https://www.allbirds.com`, `--max-pages 5`): Passed; detected Shopify (`high` confidence), crawled 5 pages, generated PDF (14,049 bytes) and JSON (55,831 bytes) reports, and gracefully reported Chromium-dependent rules as `unknown` where Chromium binary was absent.
-- Live Next.js server smoke test (`next start -p 3099`): Verified `/api/health` (200), `/` (200), `/api/audit` SSRF rejection (400), `/api/audit` live storefront run (200, 3 pages), and `/api/export/pdf` (200, valid `%PDF-` 11,884 bytes).
+## Verification (2026-12-14)
 
-## Known Limitations / Bugs
-- `shopaudit` npm package name returned 404 (unregistered) on `registry.npmjs.org` as of 2026-12-14; verify availability again right before publishing.
-- Headless Chromium requires `npx playwright install chromium` in the environment; without it, browser-dependent rules cleanly report `unknown`.
-- No live browser run with Chromium binary installed was executed in this environment because the Chromium binary was not downloaded; Playwright integration was verified up to browser launch fallback and SSRF route configuration in code.
+- Baseline before edits: 14 tests across 6 files, typecheck, lint, and an Allbirds public Shopify storefront smoke (3 pages) passed.
+- Final checks: `pnpm test` (21 tests across 7 files), `pnpm typecheck`, `pnpm lint`, and `pnpm build` all passed.
+- Ran the composite action's local Node entry point against `https://www.allbirds.com/` with Chromium enabled and a 3-page limit. Shopify detection was high confidence, all 28 rules were returned, Chromium provided timing data, and axe evaluated two rendered pages.
+- The action runner wrote a JSON report path to `GITHUB_OUTPUT` and preserved the CLI's exit code 1 when findings exceeded the severity threshold. Invalid page-limit input returned code 2.
+- `actionlint` passed for CI and the manual action smoke workflow. The action's npm bootstrap resolved pnpm 12.29.0. CI now follows the package manager pinned in `package.json` instead of hardcoding pnpm 10.
+- Production Next.js smoke: homepage and health returned 200; PDF export returned 200 with a valid PDF from the new audit report.
+
+## Known Limitations
+
+- The reusable composite action and manual smoke workflow are implemented, but the GitHub repository currently contains only root project files. The hosted smoke still needs the full source and workflows.
+- Browser-enabled CI installs Chromium headless shell when requested. For local runs, install it with `pnpm --filter @shopaudit/core exec playwright install --only-shell chromium` or use `--no-browser` to keep browser-only findings unknown.
+- New metadata checks are intentionally bounded: favicon and X Card rules inspect declarations, not real previews or asset availability; hreflang validates HTML declarations, not reciprocity, HTTP headers, or sitemap alternates. The HTML budget uses decoded bytes, not transfer bytes.
+- Confirm npm package and scope availability right before publishing; no package was published.
 
 ## Next Development Steps
-- Run full test, typecheck, lint, and real public Shopify storefront smoke audit.
-- Implement beginner-friendly rule backlog (`seo-twitter-cards`, `shopify-favicon`, `shopify-hreflang-validation`, `perf-html-payload-size`).
-- Prepare reusable GitHub Action wrapper for theme CI workflows.
+
+1. Publish the staged source to a separate branch and run the manual **ShopAudit action smoke test**. Verify the downloadable report artifact.
+2. Follow the remaining roadmap: Shopify Theme Check companion guide, localization, then release readiness.

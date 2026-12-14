@@ -1,0 +1,28 @@
+{
+  "name": "shopaudit",
+  "version": "0.1.0",
+  "description": "Free, open-source CLI to audit public Shopify storefronts for SEO, Performance, Shopify best practices, and Accessibility.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "shopaudit": "./dist/index.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@shopaudit/core": "workspace:*",
+    "@shopaudit/shared": "workspace:*",
+    "commander": "^15.1.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}

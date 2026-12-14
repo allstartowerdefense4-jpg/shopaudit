@@ -1,0 +1,52 @@
+name: ShopAudit storefront audit
+description: Audit a public Shopify storefront and optionally fail theme CI on findings.
+inputs:
+  url:
+    description: Public HTTP(S) Shopify storefront or theme preview URL.
+    required: true
+  max-pages:
+    description: Maximum pages to audit (1-30).
+    default: "5"
+  fail-on:
+    description: Minimum failing severity (critical, high, medium, low); empty reports only.
+    default: ""
+  browser:
+    description: Enable Chromium and axe checks (true or false).
+    default: "false"
+outputs:
+  report-path:
+    description: Absolute path to the generated JSON report on this runner.
+    value: ${{ steps.audit.outputs.report-path }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: "22"
+    - name: Build ShopAudit
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      env:
+        SHOPAUDIT_BROWSER: ${{ inputs.browser }}
+      run: |
+        set -euo pipefail
+        package_manager="$(node -p 'require("./package.json").packageManager')"
+        npx --yes "$package_manager" --filter 'shopaudit...' install --frozen-lockfile
+        npx --yes "$package_manager" --filter 'shopaudit...' build
+        if [ "$SHOPAUDIT_BROWSER" = "true" ]; then
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            npx --yes "$package_manager" --filter @shopaudit/core exec playwright install --with-deps --only-shell chromium
+          else
+            npx --yes "$package_manager" --filter @shopaudit/core exec playwright install --only-shell chromium
+          fi
+        fi
+    - name: Audit storefront
+      id: audit
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      env:
+        SHOPAUDIT_URL: ${{ inputs.url }}
+        SHOPAUDIT_MAX_PAGES: ${{ inputs.max-pages }}
+        SHOPAUDIT_FAIL_ON: ${{ inputs.fail-on }}
+        SHOPAUDIT_BROWSER: ${{ inputs.browser }}
+      run: node scripts/run-action.mjs
