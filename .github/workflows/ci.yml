@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, 'shopaudit/**']
+    branches: [main, "shopaudit/**", "feature/shopaudit-platform-upgrade"]
   pull_request:
     branches: [main]
 
@@ -36,5 +36,36 @@ jobs:
       - name: Lint
         run: pnpm lint
 
-      - name: Run tests
-        run: pnpm test
+      - name: Check formatting
+        run: pnpm format:check
+
+      - name: Verify documentation links
+        run: pnpm docs:check
+
+      - name: Run unit and integration tests
+        run: pnpm test:coverage
+
+      - name: Install Chromium headless shell
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+
+      - name: Run production browser regressions
+        run: pnpm test:e2e
+
+      - name: Run development browser regressions
+        env:
+          SHOPAUDIT_E2E_DEV: "1"
+        run: pnpm test:e2e
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build local-use image
+        run: docker build --tag shopaudit-ci .
+      - name: Verify container health
+        run: |
+          set -euo pipefail
+          docker run --detach --name shopaudit-ci --publish 127.0.0.1:3188:3000 shopaudit-ci
+          trap 'docker logs shopaudit-ci; docker rm -f shopaudit-ci' EXIT
+          curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 2 http://127.0.0.1:3188/api/health

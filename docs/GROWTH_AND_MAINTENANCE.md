@@ -1,53 +1,23 @@
-# Growth, Community & Maintenance Plan (Phase 5)
+# Maintaining ShopAudit
 
-This document outlines legitimate, non-spammy ways to grow ShopAudit, sustain open-source maintenance, and prepare a truthful application for OpenAI's Codex for Open Source program once real adoption metrics exist.
+Use repeatable examples and real reports of merchant problems to decide what to build. The project does not need access to private stores to accept a bug report.
 
-## 1. Legitimate Ways to Attract Users
+## Triage
 
-- **Publish on npm & GitHub Releases** after verifying package name availability (`shopaudit`) and writing real release notes for `v0.1.0`.
-- **Solve Real Merchant Pain**: Publish concise, practical walkthroughs showing merchants how to diagnose missing `Product` JSON-LD availability, heavy hero images, and leftover Shopify app scripts using ShopAudit.
-- **Zero-Hype Documentation**: Keep screenshots, CLI examples, and limitations completely factual so developers trust the tool on first inspection.
+1. Redirect security-sensitive reports to the [security policy](../SECURITY.md). Ask for a synthetic reproduction rather than the store's full report.
+2. Classify the problem: inaccessible page, missing measurement, parser error, rule logic, scoring, display, or export. Establish where the evidence first diverges.
+3. Reproduce with a small fixture. For a false positive, include an equally small failing control to prevent an overbroad fix.
+4. Record expected behavior, affected versions, and remaining limitations. Link duplicates to the existing issue rather than inflating the queue.
+5. Close the loop with the reporter after verification. A merged fix and a released fix are different milestones.
 
-## 2. Relevant Developer & Merchant Communities
+## Changes to dependencies and checks
 
-- **Shopify Developer Community** (Shopify Community forums, Shopify Partners Slack/Discord, `r/shopify`, `r/ecommerce` — sharing helpful technical breakdowns rather than link-dropping).
-- **Web Performance & Accessibility Communities** (WebPerf Slack, a11y Slack, Dev.to, Hashnode).
-- **Show HN / Lobste.rs** once the repository has clean docs, working live/CLI demos, and verified benchmarks.
+Review proposed [dependency updates](../.github/dependabot.yml) before merging. Check the pinned package manager, workspace lockfile, browser versions, and changelogs together. Re-run browser and report tests after Playwright, axe, parser, or PDF changes. A new version of an analyzer can change results without a merchant changing a theme.
 
-## 3. Useful Tutorials to Publish
+Treat scoring changes as data migrations: document the methodology version, compare against archived synthetic fixtures, and explain any differences. Don't replace historical reports with newly calculated scores.
 
-1. *"Auditing a Shopify Dawn Theme in CI with `shopaudit` and GitHub Actions"*
-2. *"How to Fix Missing Product Availability JSON-LD and Thin Collection SEO in Shopify"*
-3. *"Writing Your First Custom SEO or Accessibility Rule in ShopAudit in 30 Lines of TypeScript"*
+## Helpful project material
 
-## 4. Open-Source Ecosystem Integrations
+A practical guide should show a reproducible failure, the exact source responsible, a minimal fix, and a rerun under matching settings. Good examples include an app adding a second canonical, a product image missing dimensions, or broken label references in repeated theme sections.
 
-- **Shopify Theme Check (`@shopify/theme-check`)**: Pair static Liquid linting in the theme repo with ShopAudit live storefront checks in preview deployments.
-- **axe-core (`deque/axe-core`)**: Already integrated; contribute back any Shopify-specific false-positive guidance or documentation.
-- **GitHub Actions**: Provide a reusable workflow step (`--format json --fail-on critical`) for Shopify theme PRs.
-
-## 5. Realistic Maintenance Process
-
-- **Weekly triage**: Review new issues, reproduce bug reports against real public storefronts, and tag beginner-friendly tasks with `good first issue`.
-- **PR review checklist**: Every new rule must include unit tests (`pass`, `fail`, `unknown`), honest limitations, and Shopify-specific fix instructions.
-- **Monthly dependency & security updates**: Keep `playwright`, `axe-core`, `cheerio`, and `next` patched via Dependabot / Renovate.
-
-## 6. Measuring Genuine Adoption (Verifiable Sources Only)
-
-Only track metrics directly observable from public platforms:
-- **GitHub**: Stars, forks, merged PRs, closed issues, Insights → Traffic & Dependency graph
-- **npm**: Monthly package downloads from `npmjs.com` / `api.npmjs.org`
-- **Container Registry**: Verified image pulls if published to GHCR
-
-## 7. Future Codex for Open Source Application Template
-
-> **Important:** Do **not** submit or populate this template with guessed or placeholder numbers. Replace every `[...]` field only with live, verifiable numbers from GitHub Insights and npm after the repository is public and has real activity.
-
-- **Repository URL:** `https://github.com/[OWNER]/shopaudit`
-- **Role:** Primary maintainer
-- **Why this repo qualifies (draft shape, <= 500 chars):**
-  `shopaudit is an open-source Shopify storefront auditor (CLI, library, and Next.js dashboard) for merchants and theme developers. [N] stars, [N] monthly npm downloads (npmjs.com/package/shopaudit). Last 90 days: [N] commits, [N] releases, [N] PRs merged. It catches SEO, schema, performance, and WCAG regressions before storefronts ship. I maintain the core engine, triage issues, and review every PR.`
-- **How Codex will be used:**
-  1. First-pass PR review on new audit rules and SSRF/security changes before maintainer review.
-  2. Triage and deduplicate bug reports with storefront reproduction details.
-  3. Draft release notes and migration notes from merged PRs.
+Use only labeled sample data or material explicitly permitted for sharing. Don't infer adoption from CI installations or present screenshots as customer endorsements. See [support](../SUPPORT.md), the [contribution ideas](CONTRIBUTION_OPPORTUNITIES.md), and the [release checklist](RELEASE_CHECKLIST.md).

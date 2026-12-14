@@ -49,7 +49,10 @@ function buildContext(overrides: Partial<AuditContext> = {}): AuditContext {
     redirected: false,
   });
 
-  const robots = parseRobotsTxt("User-agent: *\nDisallow: /admin\nSitemap: https://acme-goods.com/sitemap.xml", true);
+  const robots = parseRobotsTxt(
+    "User-agent: *\nDisallow: /admin\nSitemap: https://acme-goods.com/sitemap.xml",
+    true,
+  );
 
   const base: AuditContext = {
     targetUrl: "https://acme-goods.com/",
@@ -57,13 +60,28 @@ function buildContext(overrides: Partial<AuditContext> = {}): AuditContext {
     origin: "https://acme-goods.com",
     shopify: detectShopify(homePage, robots.rawText),
     robots,
-    sitemap: { found: true, sitemapUrl: "https://acme-goods.com/sitemap.xml", urls: ["https://acme-goods.com/"], errors: [] },
+    sitemap: {
+      found: true,
+      sitemapUrl: "https://acme-goods.com/sitemap.xml",
+      urls: ["https://acme-goods.com/"],
+      errors: [],
+    },
     pages: [homePage],
     internalLinkChecks: [
-      { url: "https://acme-goods.com/pages/about", sourcePageUrl: "https://acme-goods.com/", status: 200 },
+      {
+        url: "https://acme-goods.com/pages/about",
+        sourcePageUrl: "https://acme-goods.com/",
+        status: 200,
+      },
     ],
     imageAssetChecks: [
-      { url: "https://cdn.shopify.com/hero.webp", pageUrl: "https://acme-goods.com/", contentType: "image/webp", byteLength: 95_000, status: 200 },
+      {
+        url: "https://cdn.shopify.com/hero.webp",
+        pageUrl: "https://acme-goods.com/",
+        contentType: "image/webp",
+        byteLength: 95_000,
+        status: 200,
+      },
     ],
     playwright: { used: false, skippedReason: "Disabled in unit test", metrics: [] },
     coreWebVitals: { source: "unavailable", note: "Disabled in unit test" },
@@ -144,10 +162,20 @@ describe("Audit rule suite", () => {
       origin: "https://bad-store.com",
       pages: [badPage],
       internalLinkChecks: [
-        { url: "https://bad-store.com/missing", sourcePageUrl: "https://bad-store.com/", status: 404 },
+        {
+          url: "https://bad-store.com/missing",
+          sourcePageUrl: "https://bad-store.com/",
+          status: 404,
+        },
       ],
       imageAssetChecks: [
-        { url: "https://bad-store.com/big.jpg", pageUrl: "https://bad-store.com/", contentType: "image/jpeg", byteLength: 550_000, status: 200 },
+        {
+          url: "https://bad-store.com/big.jpg",
+          pageUrl: "https://bad-store.com/",
+          contentType: "image/jpeg",
+          byteLength: 550_000,
+          status: 200,
+        },
       ],
     });
 

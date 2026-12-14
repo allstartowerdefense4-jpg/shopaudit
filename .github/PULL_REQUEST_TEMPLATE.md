@@ -1,9 +1,16 @@
-## Summary
-Explain what this PR changes and why.
+## Problem and change
 
-## Checklist
-- [ ] Code builds cleanly (`pnpm build`)
-- [ ] All tests pass (`pnpm test`)
-- [ ] TypeScript and ESLint checks pass (`pnpm typecheck && pnpm lint`)
-- [ ] Any new rule returns accurate `pass`, `fail`, and `unknown` states with no fabricated values
-- [ ] Documentation updated (`docs/` or `README.md`) if user-facing behavior changed
+What went wrong for a merchant or developer? What changes now? Link an existing issue if relevant.
+
+## How to verify
+
+List reproduction steps, commands run, results, and anything not verified. Use small synthetic fixtures or screenshots of the labeled example. Never post private store reports.
+
+## Review checklist
+
+- [ ] Build, typecheck, lint, tests, and documentation links checked; exceptions explained.
+- [ ] Changed behavior has regression coverage, including missing data and false positives.
+- [ ] Rule changes explain the evidence, when the rule doesn't apply, and how to verify the fix.
+- [ ] UI changes checked with keyboard navigation, narrow layouts, and both themes, if applicable.
+- [ ] Compatibility, scoring, and privacy implications documented where relevant.
+- [ ] No secrets, customer information, generated reports, or unrelated build artifacts included.

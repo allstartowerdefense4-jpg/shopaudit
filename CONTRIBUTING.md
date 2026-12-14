@@ -1,45 +1,39 @@
 # Contributing to ShopAudit
 
-Thank you for considering a contribution to ShopAudit! Because this project aims to be genuinely useful to Shopify merchants and developers, we value accuracy, clear diagnostics, and thorough tests over raw feature count.
+A small fixture that reproduces a false positive is a useful contribution. So is a fix instruction a merchant can follow without changing the wrong theme. See the [contribution ideas](docs/CONTRIBUTION_OPPORTUNITIES.md) for work that can be scoped to one pull request.
 
-## Development Workflow
+## Start with a clean checkout
 
-1. Fork and clone the repository.
-2. Install dependencies with `pnpm install`.
-3. Build all packages: `pnpm build`.
-4. Run tests, typechecks, and linting:
-   ```bash
-   pnpm test
-   pnpm typecheck
-   pnpm lint
-   ```
-5. Create a feature branch from `main` and open a Pull Request using our PR template.
+1. Read the [code of conduct](CODE_OF_CONDUCT.md). Search [existing issues](https://github.com/allstartowerdefense4-jpg/shopaudit/issues) before proposing a larger change. Use [private reporting](SECURITY.md) for security issues.
+2. Fork the project and clone your fork. Follow the [Windows](README.md#windows-powershell), [macOS](README.md#macos-terminal), or [Linux](README.md#linux-shell) setup from the repository root, skipping the clone step. Keep the pinned pnpm version and lockfile.
+3. Create a topic branch from the intended base with `git switch -c fix/short-description`. Run `pnpm build` before testing so local package imports resolve. Rebuild after editing shared or core code.
 
-## Adding a New Audit Rule
+## Work on one behavior
 
-ShopAudit's rule engine in `packages/core/src/rules/` is intentionally modular so you can add a rule without touching the crawler or web UI.
+- **Rule:** use the [rule guide](docs/ADDING_RULES.md). Include a minimal public-HTML fixture and expected evidence. A heuristic must explain what a human should verify.
+- **Web:** exercise narrow and wide layouts, keyboard-only navigation, dark and light themes, and loading, empty, cancellation, and error states. Use the labeled example report, not a customer's report, for screenshots.
+- **CLI or library:** document option precedence, outputs, defaults, error handling, and compatibility. Preserve machine-readable output when progress is enabled.
+- **Reports or scoring:** test incomplete data, hostile text, unavailable metrics, old report imports, and version differences. Explain any scoring change in [SCORING.md](docs/SCORING.md).
+- **Documentation:** verify commands from the correct directory. Label illustrative data. Link to repo-relative paths, not a local filesystem.
 
-Read [docs/ADDING_RULES.md](docs/ADDING_RULES.md) for the step-by-step guide. Every rule must include:
-- Unique `id`, `name`, `category`, `description`, `severity`, and `difficulty`
-- Real detection logic returning `pass`, `fail`, or `unknown`
-- Exact `evidence` items with affected URLs
-- Actionable `fixSteps` (and `shopifyFixSteps` where relevant)
-- Reference `docsUrl`
-- Automated Vitest coverage in `packages/core/tests/`
+Use fixtures or mocked requests for automated tests. Never add live-store credentials, paid API calls, customer data, or tests that depend on a remote shop. Do not reduce URL, redirect, robots, or request budget protections to pass a test.
 
-## Beginner-Friendly Contribution Opportunities (`good first issue`)
+## Verify the change
 
-These are concrete, self-contained improvements that do not require deep knowledge of the entire repository:
+```sh
+pnpm install --frozen-lockfile
+pnpm build
+pnpm typecheck
+pnpm lint
+pnpm test
+pnpm test:coverage
+git diff --check
+```
 
-1. **Add `seo-twitter-cards` rule**: Check `twitter:card`, `twitter:title`, and `twitter:image` meta tags on crawled pages and document Shopify `social-meta-tags.liquid` fixes.
-2. **Add `shopify-favicon` rule**: Verify `<link rel="icon">` / `<link rel="shortcut icon">` exists and returns HTTP 200 on the storefront homepage.
-3. **Add `shopify-hreflang-validation` rule**: For multi-currency/multi-language Shopify Markets stores, validate `<link rel="alternate" hreflang="...">` syntax and reciprocal/x-default tags.
-4. **Add `perf-html-payload-size` rule**: Flag bloated Liquid HTML documents exceeding 250 KB uncompressed HTML (common when themes inline large JSON blobs or SVGs).
-5. **CLI `--quiet` flag**: Suppress stderr progress logs when piping `--format table` output into files.
-6. **Web UI keyboard shortcut**: Focus the storefront URL input when pressing `/` while not typing in an input.
+For a focused run use `pnpm exec vitest run packages/shared/tests/scoring.test.ts`. Format only files you changed, e.g. `pnpm exec prettier --write docs/SCORING.md`. With Chromium installed and a production build ready, run `pnpm test:e2e` for dashboard changes. See the [browser setup](docs/TROUBLESHOOTING.md#browser-checks-are-unavailable).
 
-## Code Quality Expectations
+## Before opening a pull request
 
-- Never fabricate audit measurements or use placeholder mock results in production code.
-- If a check cannot be verified (e.g., missing browser or header), return `status: "unknown"` with a clear `unknownReason`.
-- Respect all SSRF, `robots.txt`, and rate-limiting safeguards in `packages/core/src/network/ssrf.ts`.
+Inspect `git status --short` and `git diff --staged`. Exclude local reports, secrets, screenshots containing real merchant data, generated output, and unrelated formatting. Describe the original problem, your evidence, and how to reproduce the improvement. List checks you ran and any checks you couldn't run. Include a migration note when a consumer must change code or regenerate reports.
+
+The repository's MIT license applies to contributions. Maintainers can use the [release checklist](docs/RELEASE_CHECKLIST.md) to review a candidate without publishing it.

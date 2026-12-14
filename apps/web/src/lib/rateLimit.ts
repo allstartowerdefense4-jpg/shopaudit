@@ -10,11 +10,7 @@ export interface RateLimitResult {
   retryAfterSeconds: number;
 }
 
-export function checkRateLimit(
-  key: string,
-  maxRequests = 6,
-  windowMs = 60_000,
-): RateLimitResult {
+export function checkRateLimit(key: string, maxRequests = 6, windowMs = 60_000): RateLimitResult {
   const now = Date.now();
   const cutoff = now - windowMs;
   const entry = store.get(key) ?? { timestamps: [] };

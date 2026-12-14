@@ -1,131 +1,147 @@
+<img src="docs/shopaudit.svg" alt="" width="64" height="64">
+
 # ShopAudit
 
-**Free, open-source Shopify storefront auditing tool** — inspect SEO, Performance, Shopify best practices, and WCAG Accessibility from a web dashboard, CLI, or TypeScript library.
+Find storefront problems before you ship a Shopify theme change. ShopAudit samples public pages, shows the evidence behind each finding, and suggests fixes. Run it locally as a dashboard, a command-line tool, or a TypeScript library. No Shopify Admin login, database, or paid API is required.
 
-- **License:** MIT
-- **Cost:** 100% free to run locally or self-host (no mandatory paid APIs, AI keys, databases, or Shopify Admin credentials)
-- **Scope:** Read-only analysis of public storefronts with bounded crawling. The dashboard is intended for local or trusted use.
+[Quick start](#quick-start) · [Example JSON](examples/sample-report.json) · [CLI](docs/CLI.md) · [API](docs/API.md) · [Contribute](CONTRIBUTING.md)
 
----
+<img src="docs/screenshots/landing-desktop.png" width="720" alt="ShopAudit landing page with a storefront URL field and illustrative category scores">
 
-## Three Ways to Use ShopAudit
+[Mobile dashboard screenshot](docs/screenshots/sample-dashboard-mobile.png) · Both screenshots show the running app with illustrative sample data, not a merchant audit.
 
-### 1. Web Dashboard (`@shopaudit/web`)
+## Quick start
 
-A Next.js + Tailwind CSS interface with:
-- Real-time audit progress streaming
-- Overall score (0–100) and category breakdown (SEO, Shopify, Performance, Accessibility)
-- Searchable, filterable findings with exact affected URLs and step-by-step Shopify fixes
-- Downloadable **PDF**, **JSON**, and **CSV** reports
-- Browser-local audit history and before-and-after report comparisons
-- Dark and light mode
+With **Docker Compose** installed, run these commands in a terminal:
 
-### 2. Command-Line Tool (`shopaudit`)
-
-```bash
-# Terminal summary
-node packages/cli/dist/index.js https://example.com
-
-# JSON output for CI or scripting
-node packages/cli/dist/index.js https://example.com --format json
-
-# Generate a formatted PDF report
-node packages/cli/dist/index.js https://example.com --output report.pdf
-
-# Export CSV or compare against an earlier baseline
-node packages/cli/dist/index.js https://example.com --output report.csv
-node packages/cli/dist/index.js https://example.com --compare baseline.json --fail-on critical
+```sh
+git clone https://github.com/allstartowerdefense4-jpg/shopaudit.git
+cd shopaudit
+docker compose up --build
 ```
 
-> Run these commands from a built source checkout. ShopAudit packages are not published to npm.
+Open [127.0.0.1:3000](http://127.0.0.1:3000) and select **Open example report** to explore illustrative data without contacting a merchant's storefront. Stop with Ctrl+C, then run `docker compose down`. The default image omits Chromium. For browser measurements, use the source setup below.
 
-### 3. TypeScript / Node.js Library (`@shopaudit/core`)
+**First live audit:** enter the public homepage of a store you own or have permission to check. Start with **Quick** (up to five pages). Open a failed rule, inspect its URLs, and check the relevant template before editing. After a fix, repeat with the same settings and compare reports. A score by itself doesn't tell you whether the right pages were checked.
 
-```ts
-import { runStoreAudit, exportReportToPdf } from "@shopaudit/core";
+## Install from source
 
-const report = await runStoreAudit("https://example-store.com", {
-  maxPages: 12,
-  useBrowser: true,
-});
+Use Git and a current patch of Node.js 24 with npm. Commands assume the repository root unless noted. If reviewing a feature branch, switch to that branch after cloning. Use the pnpm version pinned in [package.json](package.json); don't substitute `npm install` for the workspace install.
 
-console.log(report.score.overall, report.shopify);
+### Windows (PowerShell)
+
+```powershell
+git clone https://github.com/allstartowerdefense4-jpg/shopaudit.git
+Set-Location shopaudit
+node --version
+npm.cmd install --global pnpm@12.29.0
+pnpm.cmd install --frozen-lockfile
+pnpm.cmd build
+pnpm.cmd dev
 ```
 
----
+If PowerShell blocks script shims, keep using `pnpm.cmd` in place of `pnpm` below. You don't need to change the system execution policy.
 
-## What ShopAudit Checks
+### macOS (Terminal)
 
-| Pillar | Weight | Examples of Checks |
-| :--- | :---: | :--- |
-| **SEO** | 30% | Missing/duplicate titles & meta descriptions, heading hierarchy, canonical URLs, `robots.txt` & `sitemap.xml`, `noindex` detection, Open Graph tags, broken internal links |
-| **Shopify Best Practices** | 30% | Platform & theme detection, `Product` JSON-LD & availability schema, collection SEO copy, policy page links, product description depth/duplication, responsive image `srcset` |
-| **Performance** | 20% | Image payload sizes & WebP/AVIF checks, lazy loading & CLS dimensions, render-blocking `<head>` scripts/CSS, third-party app script inventory, Core Web Vitals (Playwright / optional PSI) |
-| **Accessibility** | 20% | Automated WCAG 2.1 A/AA checks via `axe-core`, image `alt` text, form labels, landmarks & zoomable viewport, keyboard skip-links & focus readiness, explicit manual review checklist |
+Install Git and Node.js first. Use a user-owned Node installation so installing the package manager doesn't require elevated permissions.
 
-See [docs/SCORING.md](docs/SCORING.md) for the exact scoring formula and how `unknown` states are handled transparently.
-
----
-
-## Local Development Setup
-
-**Prerequisites:** Node.js 22+ and the pnpm version pinned in `package.json`.
-
-```bash
-# 1. Install workspace dependencies
+```sh
+git clone https://github.com/allstartowerdefense4-jpg/shopaudit.git
+cd shopaudit
+node --version
+npm install --global pnpm@12.29.0
 pnpm install --frozen-lockfile
-
-# 2. (Optional) Install Chromium for Playwright & axe-core runtime checks
-pnpm --filter @shopaudit/core exec playwright install chromium
-
-# 3. Build shared, core, CLI, and web packages
 pnpm build
-
-# 4. Run the test suite
-pnpm test
-
-# 5. Start the web dashboard on http://localhost:3000
 pnpm dev
 ```
 
-Or run the CLI directly from the workspace:
+### Linux (shell)
 
-```bash
-node packages/cli/dist/index.js https://your-shopify-store.com
+Check your distribution's Node.js version first. For optional browser checks, Chromium also needs system libraries; see [troubleshooting](docs/TROUBLESHOOTING.md).
+
+```sh
+git clone https://github.com/allstartowerdefense4-jpg/shopaudit.git
+cd shopaudit
+node --version
+npm install --global pnpm@12.29.0
+pnpm install --frozen-lockfile
+pnpm build
+pnpm dev
 ```
 
----
+The dashboard listens at [127.0.0.1:3000](http://127.0.0.1:3000). For a local production run, stop development mode, run `pnpm build`, then `pnpm --filter @shopaudit/web start`. Build again after changing a workspace library.
 
-## Monorepo Architecture
+To opt into headless Chromium timings and axe accessibility checks, run this in the same environment as the audit process:
 
-```text
-apps/
-  web/        Next.js 16 + React 19 + Tailwind CSS v4 dashboard & API routes
-packages/
-  shared/     Types, scoring methodology, report comparison, URL/IP validators
-  core/       Independent crawler, SSRF guard, Playwright/axe runner, 28 rules, PDF/CSV/JSON exporters
-  cli/        Commander-based CLI (`shopaudit`)
-docs/         Architecture, adding rules, API, CLI, scoring, deployment, OSS maintenance guides
-examples/     Sample audit report fixtures (clearly labeled as illustrative examples)
+```sh
+pnpm --filter @shopaudit/core exec playwright install --only-shell chromium
 ```
 
----
+## What gets checked?
 
-## Security, Privacy & Honest Limitations
+| Category                                                | Examples                                                                                 | What to do next                                               |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| [SEO](docs/AUDIT_CATEGORIES.md#seo)                     | Duplicate metadata, canonical URLs, indexability, broken links, structured data          | Inspect the affected page source and any shared head snippet. |
+| [Shopify](docs/AUDIT_CATEGORIES.md#shopify)             | Product offers, collection copy, policy links, responsive images                         | Check product data and theme output before changing either.   |
+| [Performance](docs/AUDIT_CATEGORIES.md#performance)     | Image payloads, render-blocking resources, third-party scripts, optional browser timings | Measure a single change under comparable conditions.          |
+| [Accessibility](docs/AUDIT_CATEGORIES.md#accessibility) | Labels, alt attributes, link names, document structure, optional axe findings            | Verify keyboard, focus, and screen reader behavior yourself.  |
 
-- **SSRF Protection:** Rejects `localhost`, `.local`/`.internal` hostnames, private IPv4/IPv6 ranges, cloud metadata IPs (`169.254.169.254`), non-HTTP(S) schemes, and unsafe HTTP redirects after DNS lookup. Playwright subresource requests are filtered through the same guard.
-- **Respectful Crawling:** Reads `robots.txt`, bounds crawl depth (`maxPages`, `maxConcurrency`), enforces request timeouts and response byte limits, and never bypasses storefront passwords or logins.
-- **No Fabricated Measurements:** If Chromium or a Google PageSpeed Insights API key is unavailable, browser-dependent rules report `status: "unknown"` with the exact reason rather than guessing or fabricating scores.
-- **Manual Accessibility Review:** Automated checks catch structural WCAG barriers (~30–50% of criteria). ShopAudit always includes a manual review checklist for keyboard flows, screen-reader announcements, and alt-text quality.
+**Reading the score:** SEO and Shopify each carry 30%, performance and accessibility 20% each. Severity weights apply within categories. Unmeasured and inapplicable checks don't cost points. Low coverage can hide issues even when a score is high. See the [formula and example](docs/SCORING.md).
 
-For theme CI, see [the GitHub Action](docs/GITHUB_ACTION.md) and [pairing ShopAudit with Shopify Theme Check](docs/THEME_CHECK.md). For a first public release, see the [release checklist](docs/RELEASE_CHECKLIST.md).
+## CLI and library
 
-See [SECURITY.md](SECURITY.md) and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for self-hosting details and limitations.
+Run the built CLI from this checkout. Replace `https://store.example` with your own public URL; the example domain is intentionally not a live store.
 
----
+```sh
+node packages/cli/dist/index.js --help
+node packages/cli/dist/index.js https://store.example --no-browser --max-pages 5 --output before.json
+node packages/cli/dist/index.js https://store.example --no-browser --max-pages 5 --compare before.json
+node packages/cli/dist/index.js https://store.example --output report.pdf
+```
 
-## Contributing
+Use JSON to keep the full report, CSV for a spreadsheet, PDF for handoff, or Markdown and standalone HTML for review. See [CLI flags and exit codes](docs/CLI.md), the [GitHub Action](docs/GITHUB_ACTION.md), and [Shopify Theme Check integration](docs/THEME_CHECK.md). Keep reports out of public commits.
 
-Contributions are warmly welcomed! Start with [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/ADDING_RULES.md](docs/ADDING_RULES.md) to add a new audit rule in a single self-contained TypeScript module.
+For a Node.js script, save this as `packages/cli/audit.mjs` in the built workspace, where `@shopaudit/core` is a declared dependency. Run `node packages/cli/audit.mjs https://store.example` with your URL substituted. No package download from npm is needed for these workspace imports.
 
-See [ROADMAP.md](ROADMAP.md) and [PROJECT_STATUS.md](PROJECT_STATUS.md) for current priorities and genuine beginner-friendly issues.
+```js
+import { runStoreAudit } from "@shopaudit/core";
+
+const url = process.argv[2];
+if (!url) throw new Error("Pass the public URL of a storefront you manage.");
+
+const report = await runStoreAudit(url, {
+  mode: "quick",
+  useBrowser: false,
+  signal: AbortSignal.timeout(60_000),
+});
+console.log(report.score.overall ?? "Unscored", report.score.coveragePercent);
+console.table(
+  report.rules
+    .filter((r) => r.status === "fail")
+    .map((r) => ({
+      rule: r.id,
+      severity: r.severity,
+      pages: r.affectedUrls.length,
+    })),
+);
+```
+
+## Privacy and limits
+
+- Run locally or behind a trusted boundary. The dashboard sends your URL to the audit server, which contacts the storefront and may load third-party resources. Enabling Google PageSpeed Insights sends the target URL to Google. See [deployment](docs/DEPLOYMENT.md).
+- History lives in this browser's local storage. Export a backup before clearing site data. Review evidence, URLs, and query strings before sharing reports. Never submit private preview tokens or customer data.
+- ShopAudit samples public content, not your entire catalog. It doesn't sign in, validate payments or fulfillment, certify WCAG compliance, or guarantee search rankings. A browser run can differ from the initial HTML and from shoppers' devices.
+- Network checks are not a sandbox. Do not expose an unrestricted audit endpoint. See [SECURITY.md](SECURITY.md).
+
+## How it fits together
+
+The [dashboard](apps/web) and [CLI](packages/cli) use the same [core engine](packages/core) to crawl, collect optional measurements, evaluate rules, and export reports. The [shared package](packages/shared) defines report types, scoring, URL checks, and comparisons. See [architecture](docs/ARCHITECTURE.md) and [HTTP and library APIs](docs/API.md).
+
+## Help and development
+
+- [FAQ](docs/FAQ.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Support](SUPPORT.md)
+- [Contributing](CONTRIBUTING.md) · [Adding an audit rule](docs/ADDING_RULES.md) · [Contribution ideas](docs/CONTRIBUTION_OPPORTUNITIES.md)
+- [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Release checklist](docs/RELEASE_CHECKLIST.md)
+
+ShopAudit is open source under the [MIT License](LICENSE).

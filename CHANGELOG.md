@@ -4,6 +4,10 @@
 
 - Add X Card metadata, favicon declaration, hreflang validation, and HTML payload budget rules.
 - Add a reusable GitHub Action that audits public storefront previews and exposes a JSON report.
+- Expand storefront checks with confirmed findings, heuristics, recommendations, and explicit unavailable/not-applicable states.
+- Add cancellable audits, crawl modes, store inventory, resource measurements, a redesigned dashboard and local history tools.
+- Add Markdown and offline HTML reports, CLI configuration and list-rules, and repeatable browser tests.
+- Document conservative hosting and prepare package archives without publishing them.
 
 All notable changes to this project will be documented in this file.
 
@@ -12,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [0.1.0] - 2026-12-14
 
 ### Added
+
 - Monorepo architecture with `@shopaudit/shared`, `@shopaudit/core`, `shopaudit` CLI, and `@shopaudit/web`.
 - SSRF-protected HTTP fetcher (`safeFetch`) blocking private/reserved IPv4 & IPv6 ranges, cloud metadata endpoints, and unsafe redirects.
 - Storefront crawler respecting `robots.txt`, parsing `sitemap.xml`, sampling representative home/product/collection/policy pages, and checking internal links and image sizes.

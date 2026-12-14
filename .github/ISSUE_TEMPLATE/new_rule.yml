@@ -1,0 +1,52 @@
+name: Audit rule proposal
+description: Describe a measurable storefront issue and how a merchant could fix it.
+title: "[Rule] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [existing rules](https://github.com/allstartowerdefense4-jpg/shopaudit/tree/main/packages/core/src/rules) first.
+        Use invented, minimal HTML instead of private storefront information. Do not post credentials or security reports.
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - SEO
+        - Shopify
+        - Performance
+        - Accessibility
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: What problem would this catch for a shopper or merchant?
+      description: Include evidence of impact, suggested severity, and a reference if possible.
+    validations:
+      required: true
+  - type: textarea
+    id: check
+    attributes:
+      label: What is observable on a public page?
+      description: Specify the HTML, header, or browser signal. Explain likely false positives.
+    validations:
+      required: true
+  - type: textarea
+    id: results
+    attributes:
+      label: When should each outcome occur?
+      value: |
+        Pass:
+        Fail:
+        Unknown (missing evidence):
+        Not applicable (outside scope):
+    validations:
+      required: true
+  - type: textarea
+    id: fix
+    attributes:
+      label: How would a merchant fix it and verify the change?
+      description: Identify the affected product data, template, or theme setting.
+    validations:
+      required: true

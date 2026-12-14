@@ -1,0 +1,77 @@
+name: Prepare release candidate
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Install the pinned package manager and workspace
+        run: |
+          npm install --global "$(node -p 'require("./package.json").packageManager')"
+          pnpm install --frozen-lockfile
+      - name: Verify the candidate
+        run: |
+          pnpm build
+          pnpm typecheck
+          pnpm lint
+          pnpm docs:check
+          pnpm test:coverage
+          pnpm exec playwright install --with-deps --only-shell chromium
+          pnpm test:e2e
+      - name: Pack local archives without publishing
+        run: |
+          mkdir "$RUNNER_TEMP/candidate"
+          for package in shared core cli; do
+            pnpm --dir "packages/$package" pack --pack-destination "$RUNNER_TEMP/candidate"
+          done
+      - name: Check contents and create checksums
+        working-directory: ${{ runner.temp }}/candidate
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, tarfile
+          expected = {"@shopaudit/shared", "@shopaudit/core", "shopaudit"}
+          for archive in sorted(pathlib.Path(".").glob("*.tgz")):
+              with tarfile.open(archive) as packed:
+                  names = set()
+                  for item in packed:
+                      path = pathlib.PurePosixPath(item.name)
+                      if not item.isfile() or ".." in path.parts or item.name in names:
+                          raise SystemExit(f"Unexpected archive entry: {item.name}")
+                      if item.name not in {"package/README.md", "package/LICENSE", "package/package.json"}:
+                          if path.parts[:2] != ("package", "dist") or path.suffix not in {".js", ".ts", ".map"}:
+                              raise SystemExit(f"Unexpected archive file: {item.name}")
+                      names.add(item.name)
+                  required = {"package/dist/index.js", "package/dist/index.d.ts", "package/README.md", "package/LICENSE"}
+                  if missing := required - names:
+                      raise SystemExit(f"{archive}: missing {sorted(missing)}")
+                  manifest = json.load(packed.extractfile("package/package.json"))
+                  expected.remove(manifest["name"])
+                  if "workspace:" in json.dumps(manifest.get("dependencies", {})):
+                      raise SystemExit(f"{archive}: unresolved workspace reference")
+          if expected:
+              raise SystemExit(f"Missing packages: {sorted(expected)}")
+          PY
+          printf '%s\n' "$GITHUB_SHA" > COMMIT
+          sha256sum *.tgz > SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: shopaudit-candidate-${{ github.sha }}
+          path: ${{ runner.temp }}/candidate/
+          retention-days: 7
+          if-no-files-found: error

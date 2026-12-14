@@ -9,13 +9,7 @@ const BLOCKED_HOSTNAMES = new Set([
   "metadata",
 ]);
 
-const BLOCKED_SUFFIXES = [
-  ".local",
-  ".internal",
-  ".localhost",
-  ".localdomain",
-  ".home.arpa",
-];
+const BLOCKED_SUFFIXES = [".local", ".internal", ".localhost", ".localdomain", ".home.arpa"];
 
 /**
  * Parses an IPv4 address string into an unsigned 32-bit integer, or null if invalid.
@@ -45,7 +39,11 @@ function inCidr4(ipInt: number, base: string, prefixLen: number): boolean {
  * carrier-grade NAT, multicast, or otherwise reserved range.
  */
 export function isPrivateOrReservedIp(rawIp: string): boolean {
-  const ip = rawIp.trim().replace(/^\[|\]$/g, "").split("%")[0].toLowerCase();
+  const ip = rawIp
+    .trim()
+    .replace(/^\[|\]$/g, "")
+    .split("%")[0]
+    .toLowerCase();
   const family = net.isIP(ip);
   if (family === 0) return true;
 
@@ -130,9 +128,7 @@ export function normalizeTargetUrl(rawInput: string): URL {
     throw new Error("Please enter a store URL.");
   }
 
-  const withScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed)
-    ? trimmed
-    : `https://${trimmed}`;
+  const withScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed) ? trimmed : `https://${trimmed}`;
 
   let parsed: URL;
   try {
@@ -150,11 +146,15 @@ export function normalizeTargetUrl(rawInput: string): URL {
   }
 
   if (parsed.port && parsed.port !== "80" && parsed.port !== "443") {
-    throw new Error(`Custom port "${parsed.port}" is not permitted. Only ports 80 and 443 are allowed.`);
+    throw new Error(
+      `Custom port "${parsed.port}" is not permitted. Only ports 80 and 443 are allowed.`,
+    );
   }
 
   if (isBlockedHostname(parsed.hostname)) {
-    throw new Error(`Host "${parsed.hostname}" is local, private, or reserved and cannot be audited.`);
+    throw new Error(
+      `Host "${parsed.hostname}" is local, private, or reserved and cannot be audited.`,
+    );
   }
 
   parsed.hash = "";

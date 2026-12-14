@@ -55,8 +55,7 @@ export function parseRobotsTxt(rawText: string, found = true): RobotsPolicy {
     }
   }
 
-  const activeRules =
-    agentRules.get("shopauditbot") ?? agentRules.get("*") ?? [];
+  const activeRules = agentRules.get("shopauditbot") ?? agentRules.get("*") ?? [];
 
   function allowsPath(pathWithQuery: string): boolean {
     if (!found || activeRules.length === 0) return true;
@@ -65,10 +64,7 @@ export function parseRobotsTxt(rawText: string, found = true): RobotsPolicy {
       if (matchesRobotsPattern(pathWithQuery, rule.pattern)) {
         if (!bestMatch || rule.pattern.length > bestMatch.pattern.length) {
           bestMatch = rule;
-        } else if (
-          rule.pattern.length === bestMatch.pattern.length &&
-          rule.type === "allow"
-        ) {
+        } else if (rule.pattern.length === bestMatch.pattern.length && rule.type === "allow") {
           bestMatch = rule;
         }
       }
@@ -88,9 +84,7 @@ function matchesRobotsPattern(path: string, pattern: string): boolean {
   if (pattern === "/") return true;
   const endAnchored = pattern.endsWith("$");
   const core = endAnchored ? pattern.slice(0, -1) : pattern;
-  const escaped = core
-    .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
-    .replace(/\*/g, ".*");
+  const escaped = core.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
   const regex = new RegExp(`^${escaped}${endAnchored ? "$" : ""}`);
   return regex.test(path);
 }
