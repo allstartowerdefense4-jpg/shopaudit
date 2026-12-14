@@ -19,6 +19,10 @@ When self-hosting ShopAudit (`@shopaudit/web` or `@shopaudit/core`), the crawler
 4. **Browser Subresource Guard (`packages/core/src/browser/playwrightRunner.ts`)**: Playwright `context.route("**/*", ...)` inspects every navigation and subresource request and aborts private/local or non-HTTP(S) destinations.
 5. **Resource Bounds**: Request timeouts, streaming byte-size caps, concurrency limits, `robots.txt` compliance, and API route rate limiting protect both the host server and target storefronts.
 
+## Deployment boundary
+
+The in-app URL, DNS, and browser route checks are not network isolation. The default local dashboard listens on loopback. Before allowing untrusted users to submit targets, put the service behind authentication and enforce private-network and metadata-endpoint denies at the network boundary for both HTTP and browser traffic.
+
 ## Reporting a Vulnerability
 
 If you discover a security vulnerability (for example, an SSRF bypass, CSV formula injection, or XSS in the web dashboard):

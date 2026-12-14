@@ -57,7 +57,7 @@ export async function runPlaywrightAudit(
     const context = await browser.newContext({
       viewport: { width: 1366, height: 900 },
       userAgent:
-        "Mozilla/5.0 (compatible; ShopAuditBot/0.1; +https://github.com/shopaudit/shopaudit)",
+        "Mozilla/5.0 (compatible; ShopAuditBot/0.1; +https://github.com/allstartowerdefense4-jpg/shopaudit)",
       javaScriptEnabled: true,
     });
 

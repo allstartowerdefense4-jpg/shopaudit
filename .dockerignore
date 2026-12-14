@@ -1,6 +1,10 @@
-node_modules
-.next
-dist
-coverage
 .git
-*.pdf
+**/node_modules
+**/.next
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+**/.npmrc
+**/*.pdf

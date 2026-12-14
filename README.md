@@ -4,7 +4,7 @@
 
 - **License:** MIT
 - **Cost:** 100% free to run locally or self-host (no mandatory paid APIs, AI keys, databases, or Shopify Admin credentials)
-- **Safety:** Public storefront analysis only, with SSRF protection, `robots.txt` compliance, rate limiting, and bounded crawling
+- **Scope:** Read-only analysis of public storefronts with bounded crawling. The dashboard is intended for local or trusted use.
 
 ---
 
@@ -24,20 +24,20 @@ A Next.js + Tailwind CSS interface with:
 
 ```bash
 # Terminal summary
-npx shopaudit https://example.com
+node packages/cli/dist/index.js https://example.com
 
 # JSON output for CI or scripting
-npx shopaudit https://example.com --format json
+node packages/cli/dist/index.js https://example.com --format json
 
 # Generate a formatted PDF report
-npx shopaudit https://example.com --output report.pdf
+node packages/cli/dist/index.js https://example.com --output report.pdf
 
 # Export CSV or compare against an earlier baseline
-npx shopaudit https://example.com --output report.csv
-npx shopaudit https://example.com --compare baseline.json --fail-on critical
+node packages/cli/dist/index.js https://example.com --output report.csv
+node packages/cli/dist/index.js https://example.com --compare baseline.json --fail-on critical
 ```
 
-> **Note:** Check npm package name availability (`shopaudit`) on npmjs.com before publishing to a public registry.
+> Run these commands from a built source checkout. ShopAudit packages are not published to npm.
 
 ### 3. TypeScript / Node.js Library (`@shopaudit/core`)
 
@@ -69,11 +69,11 @@ See [docs/SCORING.md](docs/SCORING.md) for the exact scoring formula and how `un
 
 ## Local Development Setup
 
-**Prerequisites:** Node.js `>= 22`, `pnpm >= 10`
+**Prerequisites:** Node.js 22+ and the pnpm version pinned in `package.json`.
 
 ```bash
 # 1. Install workspace dependencies
-pnpm install
+pnpm install --frozen-lockfile
 
 # 2. (Optional) Install Chromium for Playwright & axe-core runtime checks
 pnpm --filter @shopaudit/core exec playwright install chromium
@@ -118,7 +118,7 @@ examples/     Sample audit report fixtures (clearly labeled as illustrative exam
 - **No Fabricated Measurements:** If Chromium or a Google PageSpeed Insights API key is unavailable, browser-dependent rules report `status: "unknown"` with the exact reason rather than guessing or fabricating scores.
 - **Manual Accessibility Review:** Automated checks catch structural WCAG barriers (~30–50% of criteria). ShopAudit always includes a manual review checklist for keyboard flows, screen-reader announcements, and alt-text quality.
 
-For theme CI, see [the reusable GitHub Action](docs/GITHUB_ACTION.md).
+For theme CI, see [the GitHub Action](docs/GITHUB_ACTION.md) and [pairing ShopAudit with Shopify Theme Check](docs/THEME_CHECK.md). For a first public release, see the [release checklist](docs/RELEASE_CHECKLIST.md).
 
 See [SECURITY.md](SECURITY.md) and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for self-hosting details and limitations.
 

@@ -7,10 +7,7 @@ From the monorepo build:
 node packages/cli/dist/index.js https://example.com
 ```
 
-Or once published to npm (verify package name availability before publishing):
-```bash
-npx shopaudit https://example.com
-```
+The CLI is not currently published to npm. Build the workspace before running it.
 
 ## Options
 
@@ -29,5 +26,5 @@ npx shopaudit https://example.com
 ## CI Pipeline Example
 
 ```bash
-npx shopaudit https://staging-store.example.com --no-browser --fail-on critical --output audit.json
+node packages/cli/dist/index.js https://staging-store.example.com --no-browser --fail-on critical --output audit.json
 ```

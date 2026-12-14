@@ -61,14 +61,23 @@
 - `actionlint` passed for CI and the manual action smoke workflow. The action's npm bootstrap resolved pnpm 12.29.0. CI now follows the package manager pinned in `package.json` instead of hardcoding pnpm 10.
 - Production Next.js smoke: homepage and health returned 200; PDF export returned 200 with a valid PDF from the new audit report.
 
+- GitHub hosted checks passed on the hosted-smoke branch: [CI](https://github.com/allstartowerdefense4-jpg/shopaudit/actions/runs/49243652727) and [storefront audit with JSON artifact](https://github.com/allstartowerdefense4-jpg/shopaudit/actions/runs/49243652672).
+
+## Source release preparation
+
+- Added the Theme Check companion guide and first-release checklist. The CLI quickstart now uses the built checkout, not unpublished npm packages.
+- Local web and Compose defaults are loopback-only. Public hosting of the audit API is not release-ready; source access and a public static example can be released independently.
+- All 21 tests, typecheck, lint, and Next.js build passed again. The updated Dockerfile was not executed; Docker was not available on this computer.
+- npm registry returned 404 for shopaudit, @shopaudit/core, and @shopaudit/shared. This confirms no public listing was found, not ownership of the names or scope.
+
 ## Known Limitations
 
-- The reusable composite action and manual smoke workflow are implemented, but the GitHub repository currently contains only root project files. The hosted smoke still needs the full source and workflows.
+- The private GitHub repository has the full source on the hosted-smoke branch only; main is unchanged.
 - Browser-enabled CI installs Chromium headless shell when requested. For local runs, install it with `pnpm --filter @shopaudit/core exec playwright install --only-shell chromium` or use `--no-browser` to keep browser-only findings unknown.
 - New metadata checks are intentionally bounded: favicon and X Card rules inspect declarations, not real previews or asset availability; hreflang validates HTML declarations, not reciprocity, HTTP headers, or sitemap alternates. The HTML budget uses decoded bytes, not transfer bytes.
 - Confirm npm package and scope availability right before publishing; no package was published.
 
 ## Next Development Steps
 
-1. Publish the staged source to a separate branch and run the manual **ShopAudit action smoke test**. Verify the downloadable report artifact.
-2. Follow the remaining roadmap: Shopify Theme Check companion guide, localization, then release readiness.
+1. When approved, merge the verified release-prep branch to main and recheck CI. Public visibility requires separate owner approval.
+2. Publish the source release only after approval; gather real tester feedback before applying to Codex for Open Source.

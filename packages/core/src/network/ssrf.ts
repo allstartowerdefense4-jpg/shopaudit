@@ -23,7 +23,7 @@ export interface SafeFetchResponse {
 }
 
 const DEFAULT_USER_AGENT =
-  "ShopAuditBot/0.1 (+https://github.com/shopaudit/shopaudit; public storefront auditor)";
+  "ShopAuditBot/0.1 (+https://github.com/allstartowerdefense4-jpg/shopaudit; public storefront auditor)";
 
 /**
  * Resolves DNS for a hostname and ensures every resolved IP is public.
