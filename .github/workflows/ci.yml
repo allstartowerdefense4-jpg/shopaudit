@@ -68,4 +68,16 @@ jobs:
           set -euo pipefail
           docker run --detach --name shopaudit-ci --publish 127.0.0.1:3188:3000 shopaudit-ci
           trap 'docker logs shopaudit-ci; docker rm -f shopaudit-ci' EXIT
-          curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 2 http://127.0.0.1:3188/api/health
+          # A published port can reset connections before Next.js binds it.
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --max-time 2 http://127.0.0.1:3188/api/health; then
+              exit 0
+            fi
+            if [ "$(docker inspect --format '{{.State.Running}}' shopaudit-ci)" != "true" ]; then
+              echo 'ShopAudit exited before it became healthy.' >&2
+              exit 1
+            fi
+            sleep 2
+          done
+          echo 'ShopAudit did not become healthy in time.' >&2
+          exit 1
