@@ -1,0 +1,12 @@
+services:
+  shopaudit-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      # Optional: set PAGESPEED_API_KEY in your local environment or .env
+      # - PAGESPEED_API_KEY=your_key_here
+    restart: unless-stopped
