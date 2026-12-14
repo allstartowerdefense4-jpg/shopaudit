@@ -4,6 +4,7 @@ dist/
 coverage/
 *.tsbuildinfo
 apps/web/next-env.d.ts
+apps/web/AGENTS.md
 .env
 .env.local
 .env.*.local

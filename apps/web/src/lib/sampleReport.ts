@@ -1,4 +1,5 @@
-import { calculateScoreBreakdown, type AuditReport, type RuleResult } from "@shopaudit/shared";
+import type { AuditReport, RuleResult } from "@shopaudit/shared";
+import { calculateScoreBreakdown } from "@shopaudit/shared/scoring";
 
 const SAMPLE_RULES: RuleResult[] = [
   {

@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, GitCompare, Minus } from "lucide-react";
-import { compareReports, type AuditReport } from "@shopaudit/shared";
+import type { AuditReport } from "@shopaudit/shared";
+import { compareReports } from "@shopaudit/shared/scoring";
 
 interface ComparisonViewProps {
   currentReport: AuditReport;

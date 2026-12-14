@@ -9,6 +9,10 @@ export default defineConfig({
         import.meta.dirname,
         "packages/core/src/exporters/index.ts",
       ),
+      "@shopaudit/shared/scoring": path.resolve(
+        import.meta.dirname,
+        "packages/shared/src/scoring.ts",
+      ),
       "@shopaudit/shared": path.resolve(import.meta.dirname, "packages/shared/src/index.ts"),
       "@shopaudit/core": path.resolve(import.meta.dirname, "packages/core/src/index.ts"),
     },
