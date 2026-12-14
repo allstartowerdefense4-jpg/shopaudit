@@ -1,22 +1,8 @@
 import type { EvidenceItem } from "@shopaudit/shared";
 import type { AuditRule } from "./types.js";
 
-function findProductSchemas(obj: Record<string, unknown>): Array<Record<string, unknown>> {
-  const results: Array<Record<string, unknown>> = [];
-  const typeVal = obj["@type"];
-  const isProduct =
-    typeVal === "Product" || (Array.isArray(typeVal) && typeVal.includes("Product"));
-  if (isProduct) results.push(obj);
-
-  if (Array.isArray(obj["@graph"])) {
-    for (const item of obj["@graph"]) {
-      if (item && typeof item === "object") {
-        results.push(...findProductSchemas(item as Record<string, unknown>));
-      }
-    }
-  }
-  return results;
-}
+import { pageRule, UNMEASURED } from "./pageRule.js";
+import { schema } from "./structuredData.js";
 
 export const shopifyRules: AuditRule[] = [
   {
@@ -35,7 +21,7 @@ export const shopifyRules: AuditRule[] = [
       "Verify the URL points to the public storefront rather than a staging or password-protected preview.",
     ],
     shopifyFixSteps: [
-      "Disable storefront password protection under Online Store → Preferences before running a public SEO audit.",
+      "Audit only the approved public storefront. Keep private preview and staging stores protected.",
     ],
     docsUrl: "https://shopify.dev/docs/storefronts/themes",
     evaluate(ctx) {
@@ -71,172 +57,66 @@ export const shopifyRules: AuditRule[] = [
       };
     },
   },
-  {
+  pageRule({
     id: "shopify-product-schema",
-    name: "Product Structured Data & Availability Schema",
+    name: "Product identity and offers in JSON-LD",
     category: "shopify",
     description:
-      "Validates that crawled product pages include JSON-LD Product schema with name, image, offers, price, priceCurrency, and availability.",
-    severity: "critical",
+      "Checks product pages for Product or ProductGroup JSON-LD with a name, image and offer. Offer fields are assessed separately.",
+    severity: "high",
+    assessment: "recommendation",
     difficulty: "moderate",
     whyItMatters:
-      "Valid Product JSON-LD enables Google Rich Results (price, in-stock status, and review stars) and powers Google Merchant Center automatic item updates.",
-    recommendation:
-      "Ensure every product page outputs valid schema.org/Product JSON-LD including offers.price, offers.priceCurrency, and offers.availability.",
-    fixSteps: [
-      "Add <script type=\"application/ld+json\"> with @type: \"Product\" on product templates.",
-      "Include name, image, description, and an Offer/AggregateOffer with price, priceCurrency, and availability (InStock / OutOfStock).",
-      "Validate with Google's Rich Results Test.",
-    ],
-    shopifyFixSteps: [
-      "Modern Shopify OS 2.0 themes (e.g., Dawn) include {{ product | structured_data }} inside main-product.liquid.",
-      "If using an older or custom theme, replace broken manual JSON-LD snippets with {{ product | structured_data }}.",
-    ],
+      "Clear product identity, photos and sale offers help search engines understand your catalog.",
+    fix: "Provide a named product entity with a representative image and one or more current offers.",
+    shopify:
+      "Review {{ product | structured_data }} in the product template before adding any duplicate app markup.",
     docsUrl: "https://developers.google.com/search/docs/appearance/structured-data/product",
-    evaluate(ctx) {
-      const productPages = ctx.pages.filter((p) => p.pageType === "product");
-      if (productPages.length === 0) {
-        return {
-          status: "unknown",
-          summary: "No product pages (/products/*) were discovered during the crawl.",
-          unknownReason: "Storefront crawl did not include any /products/* URLs.",
-        };
-      }
-
-      const evidence: EvidenceItem[] = [];
-      let passed = 0;
-
-      for (const page of productPages) {
-        const schemas = page.jsonLdObjects.flatMap(findProductSchemas);
-        if (schemas.length === 0) {
-          evidence.push({
-            url: page.finalUrl,
-            detail: "No JSON-LD Product schema found on product page.",
-          });
-          continue;
-        }
-
-        const product = schemas[0];
-        const missing: string[] = [];
-        if (!product.name) missing.push("name");
-        if (!product.image) missing.push("image");
-
-        const rawOffers = product.offers;
-        const offerList = Array.isArray(rawOffers)
-          ? rawOffers
-          : rawOffers && typeof rawOffers === "object"
-            ? [rawOffers]
-            : [];
-
-        if (offerList.length === 0) {
-          missing.push("offers");
-        } else {
-          const firstOffer = offerList[0] as Record<string, unknown>;
-          if (firstOffer.price === undefined && firstOffer.lowPrice === undefined) {
-            missing.push("offers.price");
-          }
-          if (!firstOffer.priceCurrency) missing.push("offers.priceCurrency");
-          if (!firstOffer.availability) missing.push("offers.availability");
-        }
-
-        if (missing.length > 0) {
-          evidence.push({
-            url: page.finalUrl,
-            detail: `Product JSON-LD is missing required field(s): ${missing.join(", ")}`,
-          });
-        } else {
-          passed += 1;
-        }
-      }
-
-      return {
-        status: evidence.length === 0 ? "pass" : "fail",
-        checkedCount: productPages.length,
-        passedCount: passed,
-        failedCount: evidence.length,
-        summary:
-          evidence.length === 0
-            ? `All ${productPages.length} sampled product page(s) have complete Product & availability schema.`
-            : `${evidence.length} of ${productPages.length} product page(s) have missing or incomplete Product JSON-LD.`,
-        evidence,
-      };
+    check: (page) => {
+      if (page.pageType !== "product") return null;
+      const { products, groups, offers } = schema(page);
+      const entities = [...groups, ...products];
+      if (!entities.length) return "No Product or ProductGroup found in JSON-LD.";
+      const missing: string[] = [];
+      if (!entities.some((p) => typeof p.name === "string" && p.name.trim())) missing.push("name");
+      if (!entities.some((p) => (Array.isArray(p.image) ? p.image.length : !!p.image)))
+        missing.push("image");
+      if (!offers.length) missing.push("offers");
+      if (missing.length) return "Product JSON-LD lacks " + missing.join(", ") + ".";
     },
-  },
-  {
+  }),
+  pageRule({
     id: "shopify-collection-seo",
-    name: "Collection Page SEO & Introductory Copy",
+    name: "Collection introduction",
     category: "shopify",
     description:
-      "Evaluates /collections/* pages for unique titles, meta descriptions, and descriptive copy.",
-    severity: "high",
+      "Looks for introductory copy in common collection description blocks, not text from an entire product grid.",
+    severity: "low",
+    assessment: "heuristic",
     difficulty: "easy",
-    whyItMatters:
-      "Collection pages target your highest-volume commercial category keywords (e.g., 'leather Chelsea boots'). Empty collections with no intro text struggle to rank.",
-    recommendation:
-      "Add custom SEO titles, meta descriptions, and at least 30–100 words of helpful buying context to each major collection page.",
-    fixSteps: [
-      "Ensure each collection has a unique <title> and meta description.",
-      "Add a short, buyer-focused collection description above or below the product grid.",
-    ],
-    shopifyFixSteps: [
-      "In Shopify Admin → Products → Collections, fill out both the Collection Description and Search Engine Listing fields.",
-      "Make sure your theme's main-collection-banner.liquid renders {{ collection.description }}.",
-    ],
+    whyItMatters: "An introduction helps shoppers understand the collection and choose a product.",
+    fix: "Describe what distinguishes the collection. Check custom description blocks manually.",
+    shopify:
+      "Review the collection description and ensure the template renders collection.description.",
     docsUrl: "https://help.shopify.com/en/manual/products/collections",
-    evaluate(ctx) {
-      const collections = ctx.pages.filter((p) => p.pageType === "collection");
-      if (collections.length === 0) {
-        return {
-          status: "unknown",
-          summary: "No collection pages (/collections/*) were discovered during the crawl.",
-          unknownReason: "Storefront crawl did not include any /collections/* URLs.",
-        };
-      }
-
-      const evidence: EvidenceItem[] = [];
-      let passed = 0;
-
-      for (const page of collections) {
-        const issues: string[] = [];
-        if (!page.title) issues.push("missing <title>");
-        if (!page.metaDescription) issues.push("missing meta description");
-        if (page.mainWordCount < 40) {
-          issues.push(`very thin content (${page.mainWordCount} words in main area)`);
-        }
-
-        if (issues.length > 0) {
-          evidence.push({
-            url: page.finalUrl,
-            detail: `Collection SEO gaps: ${issues.join(", ")}.`,
-          });
-        } else {
-          passed += 1;
-        }
-      }
-
-      return {
-        status: evidence.length === 0 ? "pass" : "fail",
-        checkedCount: collections.length,
-        passedCount: passed,
-        failedCount: evidence.length,
-        summary:
-          evidence.length === 0
-            ? `All ${collections.length} sampled collection page(s) have metadata and descriptive copy.`
-            : `${evidence.length} of ${collections.length} collection page(s) have SEO or thin-content issues.`,
-        evidence,
-      };
-    },
-  },
+    check: ({ pageType, signals }) =>
+      pageType !== "collection"
+        ? null
+        : !signals
+          ? UNMEASURED
+          : signals.collectionDescription
+            ? undefined
+            : "No nonempty collection description detected in common theme blocks.",
+  }),
   {
     id: "shopify-policy-links",
     name: "Essential Store Policy Links (Privacy, Refund, Terms, Shipping)",
     category: "shopify",
     description:
-      "Checks that the storefront links to or serves reachable Privacy, Refund/Return, Terms of Service, and Shipping policies.",
+      "Looks for internal links with common English policy names or paths. Does not verify page content, localization or legal compliance.",
     severity: "high",
     difficulty: "easy",
-    whyItMatters:
-      "Missing store policies hurt shopper trust, fail Google Merchant Center verification requirements, and expose merchants to payment-gateway compliance issues.",
+    whyItMatters: "Shoppers need to find how delivery, returns and privacy work before buying.",
     recommendation:
       "Publish and link Privacy Policy, Refund/Return Policy, Terms of Service, and Shipping Policy in your storefront footer.",
     fixSteps: [
@@ -245,7 +125,7 @@ export const shopifyRules: AuditRule[] = [
     ],
     shopifyFixSteps: [
       "Go to Shopify Admin → Settings → Policies and generate or customize Privacy, Refund, Terms of Service, and Shipping policies.",
-      "Add them to your Footer menu under Online Store → Navigation → Footer menu.",
+      "Review the footer menu under Content → Menus and check links in a theme preview.",
     ],
     docsUrl: "https://help.shopify.com/en/manual/checkout-settings/refund-privacy-tos",
     evaluate(ctx) {
@@ -259,20 +139,21 @@ export const shopifyRules: AuditRule[] = [
 
       const allUrlsAndLinks = new Set<string>();
       for (const page of ctx.pages) {
-        allUrlsAndLinks.add(page.finalUrl.toLowerCase());
         for (const link of page.links) {
           if (link.isInternal) {
-            allUrlsAndLinks.add(`${link.resolvedUrl.toLowerCase()} ${link.text.toLowerCase()}`);
+            allUrlsAndLinks.add(
+              `${new URL(link.resolvedUrl).pathname.toLowerCase()} ${link.text.toLowerCase()}`,
+            );
           }
         }
       }
       const combined = Array.from(allUrlsAndLinks).join("\n");
 
       const policies: Array<{ key: string; label: string; pattern: RegExp }> = [
-        { key: "privacy", label: "Privacy Policy", pattern: /privacy/i },
-        { key: "refund", label: "Refund / Return Policy", pattern: /(refund|return)/i },
-        { key: "terms", label: "Terms of Service", pattern: /(terms|tos)/i },
-        { key: "shipping", label: "Shipping Policy", pattern: /shipping/i },
+        { key: "privacy", label: "Privacy Policy", pattern: /\bprivacy\b/i },
+        { key: "refund", label: "Refund / Return Policy", pattern: /\b(refunds?|returns?)\b/i },
+        { key: "terms", label: "Terms of Service", pattern: /\b(terms|tos)\b/i },
+        { key: "shipping", label: "Shipping Policy", pattern: /\bshipping\b/i },
       ];
 
       const evidence: EvidenceItem[] = [];
@@ -284,7 +165,7 @@ export const shopifyRules: AuditRule[] = [
         } else {
           evidence.push({
             url: ctx.finalUrl,
-            detail: `No link or page found for ${pol.label}.`,
+            detail: `No internal link recognized for ${pol.label}.`,
           });
         }
       }
@@ -327,16 +208,14 @@ export const shopifyRules: AuditRule[] = [
       const productPages = ctx.pages.filter((p) => p.pageType === "product");
       if (productPages.length === 0) {
         return {
-          status: "unknown",
-          summary: "No product pages (/products/*) were crawled.",
+          status: ctx.pages.length ? "not_applicable" : "unknown",
+          summary: "No product pages were sampled.",
           unknownReason: "Storefront crawl did not include any /products/* URLs.",
         };
       }
 
       const evidence: EvidenceItem[] = [];
       const textMap = new Map<string, string[]>();
-      let passed = 0;
-
       for (const page of productPages) {
         const words = page.productDescriptionWordCount ?? 0;
         const text = (page.productDescriptionText ?? "").toLowerCase();
@@ -350,8 +229,6 @@ export const shopifyRules: AuditRule[] = [
             detail: `Product description is thin (${words} words detected; >= 40 words recommended).`,
             value: words,
           });
-        } else {
-          passed += 1;
         }
       }
 
@@ -363,10 +240,10 @@ export const shopifyRules: AuditRule[] = [
               detail: `Identical product description detected across ${urls.length} product pages.`,
             });
           }
-          passed = Math.max(0, passed - urls.length);
         }
       }
 
+      const passed = productPages.length - new Set(evidence.map((item) => item.url)).size;
       return {
         status: evidence.length === 0 ? "pass" : "fail",
         checkedCount: productPages.length,
@@ -394,7 +271,7 @@ export const shopifyRules: AuditRule[] = [
       "Use responsive srcset and sizes attributes on product and editorial images so browsers download the smallest sharp variant.",
     fixSteps: [
       "Ensure product card and hero <img> elements include srcset and sizes attributes.",
-      "Avoid hardcoded single-URL <img src=\"...\"> tags for large theme imagery.",
+      'Avoid hardcoded single-URL <img src="..."> tags for large theme imagery.',
     ],
     shopifyFixSteps: [
       "Replace manual <img src=\"{{ image | img_url: 'master' }}\"> with {{ image | image_url: width: 1500 | image_tag: widths: '375, 550, 750, 1100, 1500' }}.",
@@ -415,7 +292,10 @@ export const shopifyRules: AuditRule[] = [
 
       for (const page of ctx.pages) {
         const candidateImgs = page.images.filter(
-          (i) => !i.resolvedUrl.endsWith(".svg") && !i.resolvedUrl.includes("pixel"),
+          (i) =>
+            !/\.svg$/i.test(new URL(i.resolvedUrl).pathname) &&
+            !i.resolvedUrl.includes("pixel") &&
+            (!i.width || Number(i.width) >= 300 || !!i.productMedia),
         );
         if (candidateImgs.length === 0) continue;
 
@@ -429,7 +309,7 @@ export const shopifyRules: AuditRule[] = [
           }
         }
 
-        if (missingOnPage > Math.ceil(candidateImgs.length * 0.4)) {
+        if (missingOnPage > 0) {
           evidence.push({
             url: page.finalUrl,
             detail: `${missingOnPage} of ${candidateImgs.length} raster images lack a responsive srcset attribute.`,
@@ -440,7 +320,7 @@ export const shopifyRules: AuditRule[] = [
 
       if (totalImages === 0) {
         return {
-          status: "unknown",
+          status: "not_applicable",
           summary: "No raster images found to inspect responsive srcset attributes.",
           unknownReason: "Zero raster <img> elements found on crawled pages.",
         };
@@ -454,7 +334,7 @@ export const shopifyRules: AuditRule[] = [
         summary:
           evidence.length === 0
             ? `${withSrcset} of ${totalImages} raster images use responsive srcset attributes.`
-            : `Significant portion of images (${totalImages - withSrcset}/${totalImages}) lack responsive srcset attributes.`,
+            : `Some images (${totalImages - withSrcset}/${totalImages}) lack responsive srcset attributes.`,
         evidence,
       };
     },

@@ -9,7 +9,12 @@ export function ThemeToggle() {
 
   useEffect(() => {
     setMounted(true);
-    const saved = window.localStorage.getItem("shopaudit.theme");
+    let saved: string | null = null;
+    try {
+      saved = window.localStorage.getItem("shopaudit.theme");
+    } catch {
+      /* Use the system preference. */
+    }
     const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
     const isDark = saved ? saved === "dark" : prefersDark;
     setDark(isDark);
@@ -20,7 +25,11 @@ export function ThemeToggle() {
     const next = !dark;
     setDark(next);
     document.documentElement.classList.toggle("dark", next);
-    window.localStorage.setItem("shopaudit.theme", next ? "dark" : "light");
+    try {
+      window.localStorage.setItem("shopaudit.theme", next ? "dark" : "light");
+    } catch {
+      /* Session only. */
+    }
   }
 
   return (
@@ -28,10 +37,14 @@ export function ThemeToggle() {
       type="button"
       onClick={toggle}
       aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
-      className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+      className="btn w-10 px-0"
     >
       {mounted ? (
-        dark ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />
+        dark ? (
+          <Sun className="h-4 w-4" aria-hidden="true" />
+        ) : (
+          <Moon className="h-4 w-4" aria-hidden="true" />
+        )
       ) : (
         <span className="h-4 w-4" />
       )}

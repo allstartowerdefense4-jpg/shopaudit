@@ -1,4 +1,5 @@
 import type { EvidenceItem } from "@shopaudit/shared";
+import { noIndex } from "./discovery.js";
 import type { AuditRule } from "./types.js";
 
 export const seoRules: AuditRule[] = [
@@ -7,8 +8,9 @@ export const seoRules: AuditRule[] = [
     name: "Page Title Presence, Length & Uniqueness",
     category: "seo",
     description:
-      "Checks that every crawled page has a unique <title> tag between 15 and 65 characters.",
-    severity: "critical",
+      "Checks that every crawled page has a unique <title> tag between 15 and 70 characters.",
+    severity: "medium",
+    assessment: "heuristic",
     difficulty: "easy",
     whyItMatters:
       "The <title> tag is one of the strongest on-page ranking signals and directly shapes your click-through rate in search results. Missing or duplicate titles confuse search engines and dilute keyword relevance.",
@@ -16,7 +18,7 @@ export const seoRules: AuditRule[] = [
       "Write a concise, descriptive, unique <title> (30–60 characters recommended) for every page, placing primary product or collection keywords near the front.",
     fixSteps: [
       "Audit every flagged URL and ensure it has a non-empty <title> tag.",
-      "Keep titles between 15 and 65 characters so they are descriptive without truncating heavily in SERPs.",
+      "Keep titles between 15 and 70 characters so they are descriptive without truncating heavily in SERPs.",
       "Differentiate duplicate titles by including product variants, collection names, or brand terms.",
     ],
     shopifyFixSteps: [
@@ -35,7 +37,6 @@ export const seoRules: AuditRule[] = [
       }
       const evidence: EvidenceItem[] = [];
       const titleMap = new Map<string, string[]>();
-      let passed = 0;
 
       for (const page of ctx.pages) {
         const t = page.title;
@@ -55,11 +56,9 @@ export const seoRules: AuditRule[] = [
         } else if (t.length > 70) {
           evidence.push({
             url: page.finalUrl,
-            detail: `Title exceeds 70 chars (${t.length} chars) and may truncate in SERPs: "${t}"`,
+            detail: `Title exceeds 70 chars (${t.length} chars) and may truncate in SERPs: "${t.slice(0, 120)}"`,
             value: t.length,
           });
-        } else {
-          passed += 1;
         }
       }
 
@@ -68,12 +67,13 @@ export const seoRules: AuditRule[] = [
           for (const url of urls) {
             evidence.push({
               url,
-              detail: `Duplicate title shared across ${urls.length} pages: "${dupTitle}"`,
+              detail: `Duplicate title shared across ${urls.length} pages: "${dupTitle.slice(0, 120)}"`,
             });
           }
-          passed = Math.max(0, passed - urls.length);
         }
       }
+
+      const passed = ctx.pages.length - new Set(evidence.map((item) => item.url)).size;
 
       return {
         status: evidence.length === 0 ? "pass" : "fail",
@@ -93,15 +93,16 @@ export const seoRules: AuditRule[] = [
     name: "Meta Description Presence & Quality",
     category: "seo",
     description:
-      "Verifies that crawled pages include a unique <meta name=\"description\"> between 50 and 160 characters.",
-    severity: "high",
+      'Verifies that crawled pages include a unique <meta name="description"> between 50 and 165 characters.',
+    severity: "medium",
+    assessment: "heuristic",
     difficulty: "easy",
     whyItMatters:
       "Meta descriptions act as organic ad copy in search results. Missing or duplicate descriptions leave search engines to auto-generate snippets from random page fragments.",
     recommendation:
       "Add unique, action-oriented meta descriptions (120–155 characters) summarizing the product value proposition, shipping perks, or collection scope.",
     fixSteps: [
-      "Add <meta name=\"description\" content=\"...\"> inside <head> on pages missing one.",
+      'Add <meta name="description" content="..."> inside <head> on pages missing one.',
       "Expand thin descriptions (<50 chars) and trim overly long ones (>165 chars).",
       "Ensure each product and collection page has distinct copy.",
     ],
@@ -120,12 +121,11 @@ export const seoRules: AuditRule[] = [
       }
       const evidence: EvidenceItem[] = [];
       const descMap = new Map<string, string[]>();
-      let passed = 0;
 
       for (const page of ctx.pages) {
         const desc = page.metaDescription;
         if (!desc) {
-          evidence.push({ url: page.finalUrl, detail: "Missing <meta name=\"description\">." });
+          evidence.push({ url: page.finalUrl, detail: 'Missing <meta name="description">.' });
           continue;
         }
         const norm = desc.toLowerCase();
@@ -142,8 +142,6 @@ export const seoRules: AuditRule[] = [
             detail: `Meta description is long (${desc.length} chars) and likely to truncate.`,
             value: desc.length,
           });
-        } else {
-          passed += 1;
         }
       }
 
@@ -155,9 +153,10 @@ export const seoRules: AuditRule[] = [
               detail: `Duplicate meta description shared across ${urls.length} crawled pages.`,
             });
           }
-          passed = Math.max(0, passed - urls.length);
         }
       }
+
+      const passed = ctx.pages.length - new Set(evidence.map((item) => item.url)).size;
 
       return {
         status: evidence.length === 0 ? "pass" : "fail",
@@ -174,10 +173,10 @@ export const seoRules: AuditRule[] = [
   },
   {
     id: "seo-heading-hierarchy",
-    name: "Heading Hierarchy (Single H1 & Sequential Levels)",
+    name: "Heading Hierarchy (H1 & Sequential Levels)",
     category: "seo",
     description:
-      "Checks that each page has exactly one non-empty <h1> and does not skip heading levels (e.g. H1 to H3).",
+      "Checks that each page has a non-empty <h1> and does not skip heading levels (e.g. H1 to H3).",
     severity: "medium",
     difficulty: "moderate",
     whyItMatters:
@@ -211,13 +210,6 @@ export const seoRules: AuditRule[] = [
         if (h1s.length === 0) {
           pageOk = false;
           evidence.push({ url: page.finalUrl, detail: "Missing non-empty <h1> heading." });
-        } else if (h1s.length > 1) {
-          pageOk = false;
-          evidence.push({
-            url: page.finalUrl,
-            detail: `Multiple <h1> headings found (${h1s.length}).`,
-            value: h1s.length,
-          });
         }
 
         for (let i = 1; i < page.headings.length; i += 1) {
@@ -242,7 +234,7 @@ export const seoRules: AuditRule[] = [
         failedCount: ctx.pages.length - passed,
         summary:
           evidence.length === 0
-            ? `All ${ctx.pages.length} pages have a single H1 and sequential heading levels.`
+            ? `All ${ctx.pages.length} pages have an H1 and sequential heading levels.`
             : `Found ${evidence.length} heading structure issue(s) across ${ctx.pages.length} pages.`,
         evidence,
       };
@@ -253,22 +245,23 @@ export const seoRules: AuditRule[] = [
     name: "Canonical URL Validation",
     category: "seo",
     description:
-      "Checks that every crawled page declares an absolute <link rel=\"canonical\"> URL on the store's domain.",
+      'Checks that every crawled page declares an absolute <link rel="canonical"> URL on the store\'s domain.',
     severity: "high",
     difficulty: "moderate",
     whyItMatters:
       "Shopify stores frequently generate multiple URLs for the same product (e.g. /collections/all/products/item and /products/item, or filter query parameters). Valid canonical tags consolidate ranking equity.",
     recommendation:
-      "Include an absolute HTTPS <link rel=\"canonical\"> pointing to the preferred URL on your primary domain.",
+      'Include an absolute HTTPS <link rel="canonical"> pointing to the preferred URL on your primary domain.',
     fixSteps: [
-      "Verify <link rel=\"canonical\" href=\"...\"> exists in <head> on every indexable template.",
+      'Verify <link rel="canonical" href="..."> exists in <head> on every indexable template.',
       "Ensure the href is an absolute URL (https://...) matching your primary canonical domain.",
     ],
     shopifyFixSteps: [
-      "Verify your theme.liquid includes <link rel=\"canonical\" href=\"{{ canonical_url }}\"> inside <head>.",
-      "Check Online Store → Domains to ensure a single primary domain redirects all secondary domains.",
+      'Verify your theme.liquid includes <link rel="canonical" href="{{ canonical_url }}"> inside <head>.',
+      "Check Settings → Domains to ensure a single primary domain redirects all secondary domains.",
     ],
-    docsUrl: "https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls",
+    docsUrl:
+      "https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls",
     evaluate(ctx) {
       if (ctx.pages.length === 0) {
         return {
@@ -283,15 +276,21 @@ export const seoRules: AuditRule[] = [
 
       for (const page of ctx.pages) {
         if (!page.canonical) {
-          evidence.push({ url: page.finalUrl, detail: "Missing <link rel=\"canonical\"> tag." });
+          evidence.push({ url: page.finalUrl, detail: 'Missing <link rel="canonical"> tag.' });
           continue;
         }
         try {
           const parsed = new URL(page.canonical);
-          if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+          if (
+            !/^https?:\/\//i.test(page.canonical) ||
+            parsed.username ||
+            parsed.password ||
+            parsed.hash
+          ) {
             evidence.push({
               url: page.finalUrl,
-              detail: `Invalid canonical protocol: ${page.canonical}`,
+              detail:
+                "The canonical URL has an invalid protocol, embedded credentials or fragment.",
             });
             continue;
           }
@@ -299,7 +298,7 @@ export const seoRules: AuditRule[] = [
           if (canonHost !== storeHost) {
             evidence.push({
               url: page.finalUrl,
-              detail: `Canonical points to external host (${parsed.hostname}): ${page.canonical}`,
+              detail: `Canonical points to a different host (${parsed.hostname}); review whether intentional.`,
             });
             continue;
           }
@@ -307,7 +306,7 @@ export const seoRules: AuditRule[] = [
         } catch {
           evidence.push({
             url: page.finalUrl,
-            detail: `Canonical URL is relative or malformed: "${page.canonical}"`,
+            detail: "Canonical URL is relative or malformed.",
           });
         }
       }
@@ -399,7 +398,7 @@ export const seoRules: AuditRule[] = [
       "Check robots.txt for overly broad Disallow: / rules.",
     ],
     shopifyFixSteps: [
-      "Remove any leftover staging password protection (Online Store → Preferences → Restrict access).",
+      "Check the intended public domain and visibility. Keep staging environments private.",
       "Inspect theme.liquid for conditional {% if template contains ... %} noindex tags.",
     ],
     docsUrl: "https://developers.google.com/search/docs/crawling-indexing/block-indexing",
@@ -412,29 +411,29 @@ export const seoRules: AuditRule[] = [
         });
       }
 
-      let passed = 0;
+      if (!ctx.pages.length && !evidence.length)
+        return {
+          status: "unknown",
+          summary: "No HTML pages to inspect.",
+          unknownReason: "No HTML pages sampled.",
+        };
       for (const page of ctx.pages) {
-        const meta = (page.robotsMeta ?? "").toLowerCase();
-        const xRobots = (page.headers["x-robots-tag"] ?? "").toLowerCase();
-        if (meta.includes("noindex") || xRobots.includes("noindex")) {
+        if (noIndex(page)) {
           evidence.push({
             url: page.finalUrl,
-            detail: `Page contains noindex directive (meta="${page.robotsMeta ?? ""}", x-robots-tag="${page.headers["x-robots-tag"] ?? ""}").`,
+            detail: "Page contains a noindex or none directive in metadata or response headers.",
           });
-        } else {
-          passed += 1;
         }
       }
-
-      const checked = Math.max(1, ctx.pages.length);
+      const checked = ctx.pages.length + Number(!ctx.crawlSummary.robotsTxtAllowsCrawl);
       return {
         status: evidence.length === 0 ? "pass" : "fail",
         checkedCount: checked,
-        passedCount: evidence.length === 0 ? checked : passed,
+        passedCount: checked - evidence.length,
         failedCount: evidence.length,
         summary:
           evidence.length === 0
-            ? `All ${ctx.pages.length} crawled pages are indexable.`
+            ? `No indexing exclusion detected in the ${ctx.pages.length} sampled pages.`
             : `Detected ${evidence.length} indexability blocker(s).`,
         evidence,
       };
@@ -453,7 +452,7 @@ export const seoRules: AuditRule[] = [
     recommendation:
       "Include og:title, og:description, og:image, and og:type on homepage, product, and collection templates.",
     fixSteps: [
-      "Add missing og:title, og:description, og:image, and og:type <meta property=\"...\"> tags in <head>.",
+      'Add missing og:title, og:description, og:image, and og:type <meta property="..."> tags in <head>.',
       "Use a high-resolution og:image (at least 1200×630 px).",
     ],
     shopifyFixSteps: [
@@ -474,7 +473,9 @@ export const seoRules: AuditRule[] = [
       let passed = 0;
 
       for (const page of ctx.pages) {
-        const missing = required.filter((k) => !page.openGraph[k]);
+        const missing = required.filter(
+          (k) => !page.openGraph[k] && !(k === "og:image" && page.openGraph["og:image:url"]),
+        );
         if (missing.length > 0) {
           evidence.push({
             url: page.finalUrl,
@@ -515,8 +516,8 @@ export const seoRules: AuditRule[] = [
       "Either update the href to the active page or create a permanent 301 redirect.",
     ],
     shopifyFixSteps: [
-      "Go to Online Store → Navigation → View URL Redirects to create 301 redirects for discontinued products.",
-      "Update menu items under Online Store → Navigation.",
+      "Use Content → Menus → View URL redirects to create 301 redirects for discontinued products.",
+      "Update menu items under Content → Menus.",
     ],
     docsUrl: "https://help.shopify.com/en/manual/online-store/menus-and-links/url-redirect",
     evaluate(ctx) {
@@ -531,10 +532,11 @@ export const seoRules: AuditRule[] = [
       let passed = 0;
 
       for (const check of ctx.internalLinkChecks) {
-        if (check.status === null || check.status >= 400) {
+        if (check.status === null || [401, 403, 429].includes(check.status)) continue;
+        if (check.status >= 400) {
           evidence.push({
             url: check.sourcePageUrl,
-            detail: `Link to ${check.url} failed (${check.status !== null ? `HTTP ${check.status}` : check.error ?? "request error"}).`,
+            detail: `Link to ${check.url} failed (${check.status !== null ? `HTTP ${check.status}` : (check.error ?? "request error")}).`,
             value: check.status ?? "error",
           });
         } else {
@@ -542,15 +544,22 @@ export const seoRules: AuditRule[] = [
         }
       }
 
+      const measured = passed + evidence.length;
+      if (!measured)
+        return {
+          status: "unknown",
+          summary: "No conclusive internal link responses.",
+          unknownReason: "Requests were blocked, rate-limited or did not return a status.",
+        };
       return {
         status: evidence.length === 0 ? "pass" : "fail",
-        checkedCount: ctx.internalLinkChecks.length,
+        checkedCount: measured,
         passedCount: passed,
         failedCount: evidence.length,
         summary:
           evidence.length === 0
-            ? `All ${ctx.internalLinkChecks.length} sampled internal links resolved cleanly (<400).`
-            : `Found ${evidence.length} broken internal link(s) out of ${ctx.internalLinkChecks.length} sampled.`,
+            ? `All ${measured} sampled internal links resolved cleanly (<400).`
+            : `Found ${evidence.length} broken internal link(s) out of ${measured} sampled.`,
         evidence,
       };
     },

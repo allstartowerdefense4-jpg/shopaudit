@@ -1,9 +1,4 @@
-import type {
-  EvidenceItem,
-  RuleMetadata,
-  RuleResult,
-  RuleStatus,
-} from "@shopaudit/shared";
+import type { EvidenceItem, RuleMetadata, RuleResult, RuleStatus } from "@shopaudit/shared";
 import type { AuditContext } from "../crawl/types.js";
 
 export interface RuleEvaluation {
@@ -27,16 +22,19 @@ export function buildRuleResult(rule: AuditRule, evalResult: RuleEvaluation): Ru
   const affectedUrls = Array.from(new Set(evidence.map((e) => e.url)));
   const checkedCount = evalResult.checkedCount ?? 0;
   const passedCount = evalResult.passedCount ?? (evalResult.status === "pass" ? checkedCount : 0);
-  const failedCount = evalResult.failedCount ?? (evalResult.status === "fail" ? evidence.length : 0);
+  const failedCount =
+    evalResult.failedCount ?? (evalResult.status === "fail" ? evidence.length : 0);
 
-  let passRatio = evalResult.passRatio;
-  if (passRatio === undefined && checkedCount > 0 && evalResult.status !== "unknown") {
+  const measured = evalResult.status === "pass" || evalResult.status === "fail";
+  let passRatio = measured ? evalResult.passRatio : undefined;
+  if (passRatio === undefined && checkedCount > 0 && measured) {
     passRatio = passedCount / checkedCount;
   }
 
   return {
     id: rule.id,
     name: rule.name,
+    assessment: rule.assessment ?? "recommendation",
     category: rule.category,
     description: rule.description,
     severity: rule.severity,

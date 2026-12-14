@@ -1,4 +1,5 @@
 import type { EvidenceItem } from "@shopaudit/shared";
+import { pageRule } from "./pageRule.js";
 import type { AuditRule } from "./types.js";
 
 export const accessibilityRules: AuditRule[] = [
@@ -7,15 +8,15 @@ export const accessibilityRules: AuditRule[] = [
     name: "Image Alternative Text (WCAG 1.1.1)",
     category: "accessibility",
     description:
-      "Checks that images include an alt attribute and that linked/product images do not have empty alt text.",
+      "Checks for missing alt attributes and empty alternatives inside otherwise unnamed links.",
     severity: "high",
     difficulty: "easy",
     whyItMatters:
       "Screen readers rely on alt text to describe product photos and linked banners to blind and low-vision shoppers. Alt text also helps Google Image Search understand your products.",
     recommendation:
-      "Add descriptive alt text to every product and informational image, and use alt=\"\" strictly for purely decorative icons.",
+      'Add descriptive alt text to every product and informational image, and use alt="" strictly for purely decorative icons.',
     fixSteps: [
-      "Add alt=\"...\" to every <img> missing the attribute.",
+      'Add alt="..." to every <img> missing the attribute.',
       "Ensure linked images (inside <a> tags) that serve as the sole link content have descriptive alt text.",
     ],
     shopifyFixSteps: [
@@ -46,7 +47,7 @@ export const accessibilityRules: AuditRule[] = [
           totalImgs += 1;
           if (img.alt === null) {
             missingAttr += 1;
-          } else if (img.alt === "" && img.inAnchor) {
+          } else if (img.alt === "" && img.inAnchor && !img.linkHasName) {
             emptyLinked += 1;
           } else {
             passedImgs += 1;
@@ -56,14 +57,14 @@ export const accessibilityRules: AuditRule[] = [
         if (missingAttr > 0 || emptyLinked > 0) {
           evidence.push({
             url: page.finalUrl,
-            detail: `${missingAttr} image(s) missing alt attribute; ${emptyLinked} linked image(s) with empty alt="".`,
+            detail: `${missingAttr} image(s) missing alt attribute; ${emptyLinked} linked image(s) with empty alt and no other detected link name.`,
           });
         }
       }
 
       if (totalImgs === 0) {
         return {
-          status: "unknown",
+          status: "not_applicable",
           summary: "No images found on crawled pages.",
           unknownReason: "Zero <img> elements found.",
         };
@@ -94,14 +95,14 @@ export const accessibilityRules: AuditRule[] = [
     whyItMatters:
       "Placeholders disappear as soon as a shopper types and are not reliably announced by all assistive technologies. Unlabeled checkout, search, or newsletter inputs block keyboard and screen-reader users.",
     recommendation:
-      "Associate every visible input, select, and textarea with a <label for=\"...\"> or an explicit aria-label / aria-labelledby attribute.",
+      'Associate every visible input, select, and textarea with a <label for="..."> or an explicit aria-label / aria-labelledby attribute.',
     fixSteps: [
-      "Pair each form input with a <label for=\"input-id\"> element.",
+      'Pair each form input with a <label for="input-id"> element.',
       "For compact search bars or icon-only inputs, add a visually hidden <label> or aria-label.",
     ],
     shopifyFixSteps: [
       "Inspect snippets/header-search.liquid and sections/footer.liquid newsletter forms in your theme.",
-      "Add class=\"visually-hidden\" <label> elements or aria-label=\"{{ 'general.search.search' | t }}\" to inputs.",
+      'Add class="visually-hidden" <label> elements or aria-label="{{ \'general.search.search\' | t }}" to inputs.',
     ],
     docsUrl: "https://www.w3.org/WAI/tutorials/forms/labels/",
     evaluate(ctx) {
@@ -130,7 +131,9 @@ export const accessibilityRules: AuditRule[] = [
           if (hasLabel) {
             labeledControls += 1;
           } else {
-            unlabeled.push(`${ctrl.tag}[type="${ctrl.type}"${ctrl.name ? `, name="${ctrl.name}"` : ""}]`);
+            unlabeled.push(
+              `${ctrl.tag}[type="${ctrl.type}"${ctrl.name ? `, name="${ctrl.name}"` : ""}]`,
+            );
           }
         }
         if (unlabeled.length > 0) {
@@ -143,7 +146,7 @@ export const accessibilityRules: AuditRule[] = [
 
       if (totalControls === 0) {
         return {
-          status: "unknown",
+          status: "not_applicable",
           summary: "No visible form controls detected on crawled pages.",
           unknownReason: "Zero non-hidden form controls parsed.",
         };
@@ -162,70 +165,21 @@ export const accessibilityRules: AuditRule[] = [
       };
     },
   },
-  {
+  pageRule({
     id: "a11y-document-landmarks",
-    name: "HTML Lang, Main Landmark & Pinch-Zoom Viewport",
+    name: "Main content landmark",
     category: "accessibility",
-    description:
-      "Verifies <html lang>, a <main> landmark, and a viewport meta tag that does not disable user pinch-to-zoom.",
+    assessment: "confirmed",
     severity: "medium",
     difficulty: "easy",
+    description: "Checks the document for a main element or ARIA main landmark.",
     whyItMatters:
-      "Screen readers need <html lang> to select the right voice pronunciation, <main> to skip repetitive headers, and zoom-enabled viewports for low-vision shoppers.",
-    recommendation:
-      "Ensure <html lang=\"...\"> is set, wrap primary page content in <main>, and never set user-scalable=no or maximum-scale=1 in viewport meta.",
-    fixSteps: [
-      "Add lang=\"{{ request.locale.iso_code }}\" on <html>.",
-      "Wrap main template content in a single <main id=\"MainContent\"> landmark.",
-      "Remove user-scalable=no and maximum-scale=1 from <meta name=\"viewport\">.",
-    ],
-    shopifyFixSteps: [
-      "Check layout/theme.liquid to confirm <html lang=\"{{ request.locale.iso_code }}\"> and <main id=\"MainContent\" role=\"main\"> are present.",
-    ],
-    docsUrl: "https://www.w3.org/WAI/WCAG21/Understanding/language-of-page.html",
-    evaluate(ctx) {
-      if (ctx.pages.length === 0) {
-        return {
-          status: "unknown",
-          summary: "No pages crawled.",
-          unknownReason: "Crawl returned zero HTML pages.",
-        };
-      }
-
-      const evidence: EvidenceItem[] = [];
-      let passed = 0;
-
-      for (const page of ctx.pages) {
-        const problems: string[] = [];
-        if (!page.lang) problems.push("missing <html lang>");
-        if (!page.hasMainLandmark) problems.push("missing <main> landmark");
-        const vp = (page.viewport ?? "").toLowerCase();
-        if (vp.includes("user-scalable=no") || /maximum-scale\s*=\s*1(\.0)?\b/.test(vp)) {
-          problems.push("viewport disables pinch-to-zoom");
-        }
-        if (problems.length > 0) {
-          evidence.push({
-            url: page.finalUrl,
-            detail: problems.join("; "),
-          });
-        } else {
-          passed += 1;
-        }
-      }
-
-      return {
-        status: evidence.length === 0 ? "pass" : "fail",
-        checkedCount: ctx.pages.length,
-        passedCount: passed,
-        failedCount: evidence.length,
-        summary:
-          evidence.length === 0
-            ? `All ${ctx.pages.length} pages declare <html lang>, <main> landmark, and zoomable viewport.`
-            : `${evidence.length} page(s) have document landmark or viewport accessibility issues.`,
-        evidence,
-      };
-    },
-  },
+      "Landmarks help screen reader users jump past repeated navigation to the content.",
+    fix: "Wrap the primary page content in a single main landmark.",
+    shopify: "Review the wrapper around content_for_layout in layout/theme.liquid.",
+    docsUrl: "https://www.w3.org/WAI/tutorials/page-structure/regions/",
+    check: (page) => (page.hasMainLandmark ? undefined : "No main landmark found."),
+  }),
   {
     id: "a11y-axe-automated",
     name: "WCAG 2.1 Automated Audit (axe-core: Contrast, ARIA & Semantics)",
@@ -248,7 +202,7 @@ export const accessibilityRules: AuditRule[] = [
     ],
     docsUrl: "https://dequeuniversity.com/rules/axe/",
     manualReviewNote:
-      "Automated axe-core checks cover ~30–50% of WCAG criteria; any 'incomplete' items require human visual/screen-reader inspection.",
+      "Automated checks do not establish full WCAG compliance; any 'incomplete' items require human visual/screen-reader inspection.",
     evaluate(ctx) {
       if (!ctx.playwright.used || ctx.playwright.metrics.length === 0) {
         return {
@@ -278,13 +232,13 @@ export const accessibilityRules: AuditRule[] = [
       return {
         status: evidence.length === 0 ? "pass" : "fail",
         checkedCount: ctx.playwright.metrics.length,
-        passedCount: evidence.length === 0 ? ctx.playwright.metrics.length : 0,
-        failedCount: totalViolations,
+        passedCount: ctx.playwright.metrics.filter((m) => !m.axeViolations.length).length,
+        failedCount: ctx.playwright.metrics.filter((m) => m.axeViolations.length > 0).length,
         manualReviewRequired: true,
         summary:
           evidence.length === 0
-            ? `axe-core passed WCAG 2.1 A/AA automated checks on ${ctx.playwright.metrics.length} rendered page(s).`
-            : `axe-core reported ${totalViolations} WCAG 2.1 rule violation(s) across ${ctx.playwright.metrics.length} rendered page(s).`,
+            ? `axe-core reported no automated violations on ${ctx.playwright.metrics.length} rendered page(s).`
+            : `axe-core reported ${totalViolations} automated rule violation(s) across ${ctx.playwright.metrics.length} rendered page(s).`,
         evidence,
       };
     },
@@ -303,11 +257,11 @@ export const accessibilityRules: AuditRule[] = [
       "Provide a 'Skip to content' link as the first focusable element, remove tabindex > 0 attributes, and ensure every visible button/link has text or aria-label.",
     fixSteps: [
       "Add a skip-to-content link targeting #MainContent at the top of <body>.",
-      "Replace any positive tabindex (e.g. tabindex=\"5\") with natural DOM order.",
+      'Replace any positive tabindex (e.g. tabindex="5") with natural DOM order.',
       "Ensure icon buttons (close modal, cart drawer, carousel arrows) have aria-label or visually hidden text.",
     ],
     shopifyFixSteps: [
-      "Verify layout/theme.liquid includes <a class=\"skip-to-content-link button visually-hidden\" href=\"#MainContent\"> at the top of <body>.",
+      'Verify layout/theme.liquid includes <a class="skip-to-content-link button visually-hidden" href="#MainContent"> at the top of <body>.',
     ],
     docsUrl: "https://www.w3.org/WAI/WCAG21/Understanding/bypass-blocks.html",
     manualReviewNote:

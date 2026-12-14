@@ -1,4 +1,5 @@
-import { isBlockedHostname } from "@shopaudit/shared";
+import { normalizeTargetUrl } from "@shopaudit/shared";
+import { aggregateResourceTimings } from "./resourceTotals.js";
 import { assertPublicHost } from "../network/ssrf.js";
 import type { PlaywrightPageMetrics, PlaywrightRunResult } from "../crawl/types.js";
 
@@ -10,12 +11,14 @@ import type { PlaywrightPageMetrics, PlaywrightRunResult } from "../crawl/types.
 export async function runPlaywrightAudit(
   urls: string[],
   timeoutMs = 20_000,
+  signal?: AbortSignal,
 ): Promise<PlaywrightRunResult> {
+  signal?.throwIfAborted();
   if (urls.length === 0) {
     return { used: false, skippedReason: "No pages available for browser analysis.", metrics: [] };
   }
 
-  let chromium: typeof import("playwright")["chromium"];
+  let chromium: (typeof import("playwright"))["chromium"];
   let axeSource: string;
   try {
     const pw = await import("playwright");
@@ -50,18 +53,29 @@ export async function runPlaywrightAudit(
     };
   }
 
+  const abortBrowser = () => {
+    void browser.close().catch(() => {});
+  };
+  signal?.addEventListener("abort", abortBrowser, { once: true });
   const metrics: PlaywrightPageMetrics[] = [];
   const dnsCache = new Map<string, boolean>();
 
   try {
+    signal?.throwIfAborted();
     const context = await browser.newContext({
+      serviceWorkers: "block",
       viewport: { width: 1366, height: 900 },
       userAgent:
         "Mozilla/5.0 (compatible; ShopAuditBot/0.1; +https://github.com/allstartowerdefense4-jpg/shopaudit)",
       javaScriptEnabled: true,
     });
 
-    // Enforce SSRF protection on ALL browser navigation and subresource requests
+    // Block persistent WebSocket channels; the browser remains trusted-input only
+    // because routing is not a substitute for network-level egress restrictions.
+    await context.routeWebSocket("**/*", (socket) => {
+      void socket.close();
+    });
+    // Best-effort validation of browser navigation and subresources covered by routing.
     await context.route("**/*", async (route) => {
       const reqUrl = route.request().url();
       if (reqUrl.startsWith("data:") || reqUrl.startsWith("blob:") || reqUrl === "about:blank") {
@@ -69,12 +83,8 @@ export async function runPlaywrightAudit(
         return;
       }
       try {
-        const parsed = new URL(reqUrl);
-        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-          await route.abort("blockedbyclient");
-          return;
-        }
-        if (isBlockedHostname(parsed.hostname)) {
+        const parsed = normalizeTargetUrl(reqUrl);
+        if (!["GET", "HEAD", "OPTIONS"].includes(route.request().method())) {
           await route.abort("blockedbyclient");
           return;
         }
@@ -100,6 +110,7 @@ export async function runPlaywrightAudit(
     });
 
     for (const targetUrl of urls.slice(0, 2)) {
+      signal?.throwIfAborted();
       const page = await context.newPage();
       try {
         await page.addInitScript(() => {
@@ -142,8 +153,7 @@ export async function runPlaywrightAudit(
             __saPerf?: { lcpMs: number | null; cls: number };
           };
           const nav = performance.getEntriesByType("navigation")[0] as
-            | PerformanceNavigationTiming
-            | undefined;
+            PerformanceNavigationTiming | undefined;
           const paints = performance.getEntriesByType("paint");
           const fcp = paints.find((p) => p.name === "first-contentful-paint");
 
@@ -160,13 +170,11 @@ export async function runPlaywrightAudit(
             return href.startsWith("#") && (txt.includes("skip") || txt.includes("content"));
           });
 
-          const positiveTabindexCount = Array.from(
-            document.querySelectorAll("[tabindex]"),
-          ).filter((el) => Number(el.getAttribute("tabindex")) > 0).length;
+          const positiveTabindexCount = Array.from(document.querySelectorAll("[tabindex]")).filter(
+            (el) => Number(el.getAttribute("tabindex")) > 0,
+          ).length;
 
-          const interactiveEls = Array.from(
-            document.querySelectorAll("button, a[href]"),
-          );
+          const interactiveEls = Array.from(document.querySelectorAll("button, a[href]"));
           let interactiveWithoutNameCount = 0;
           for (const el of interactiveEls) {
             const style = window.getComputedStyle(el);
@@ -181,7 +189,20 @@ export async function runPlaywrightAudit(
             }
           }
 
+          const resourceEntries = [
+            ...(nav ? [nav] : []),
+            ...(performance.getEntriesByType("resource") as PerformanceResourceTiming[]).slice(
+              0,
+              300,
+            ),
+          ].map((entry) => ({
+            url: entry.name,
+            initiator: entry.entryType === "navigation" ? "navigation" : entry.initiatorType,
+            transferBytes: entry.transferSize,
+            encodedBytes: entry.encodedBodySize,
+          }));
           return {
+            resourceEntries,
             ttfbMs,
             fcpMs,
             lcpMs,
@@ -226,9 +247,11 @@ export async function runPlaywrightAudit(
           });
         });
 
+        const { resourceEntries, ...timings } = perfAndKeyboard;
         metrics.push({
           url: targetUrl,
-          ...perfAndKeyboard,
+          ...timings,
+          resourceTotals: aggregateResourceTimings(page.url(), resourceEntries),
           axeViolations: axeResults.violations.map((v) => ({
             id: v.id,
             impact: v.impact ?? null,
@@ -253,8 +276,10 @@ export async function runPlaywrightAudit(
       }
     }
 
+    signal?.throwIfAborted();
     await context.close().catch(() => {});
   } finally {
+    signal?.removeEventListener("abort", abortBrowser);
     await browser.close().catch(() => {});
   }
 

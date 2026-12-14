@@ -1,5 +1,5 @@
 {
-  "_notice": "ILLUSTRATIVE EXAMPLE REPORT ONLY — Static fixture demonstrating ShopAudit output schema, not a real store audit.",
+  "_notice": "Illustrative fixture only. Not the result of a live audit.",
   "version": "0.1.0",
   "id": "example-illustrative-report",
   "targetUrl": "https://example-store.myshopify.com/",
@@ -21,7 +21,7 @@
     "startedAt": "2026-12-14T00:00:00.000Z",
     "completedAt": "2026-12-14T00:00:04.200Z",
     "durationMs": 4200,
-    "pagesCrawled": 6,
+    "pagesCrawled": 2,
     "pageLimit": 10,
     "robotsTxtFound": true,
     "robotsTxtAllowsCrawl": true,
@@ -32,31 +32,223 @@
     "blockedOrSkippedUrls": []
   },
   "score": {
-    "overall": 74,
-    "methodologyVersion": "1.0.0",
+    "overall": 62,
+    "methodologyVersion": "1.1.0",
+    "formulaDescription": "Each rule is weighted by severity (Critical=18, High=10, Medium=5, Low=2). Unknown and not-applicable rules are excluded from score denominators. Coverage measures evaluated applicable rules; unknown rules remain in its denominator. Category scores combine into the overall score (SEO 30%, Shopify 30%, Performance 20%, Accessibility 20%, re-normalized across evaluated categories).",
     "categories": {
-      "seo": { "category": "seo", "label": "SEO", "score": 100, "weight": 0.3 },
-      "shopify": { "category": "shopify", "label": "Shopify Best Practices", "score": 38, "weight": 0.3 },
-      "performance": { "category": "performance", "label": "Performance", "score": 45, "weight": 0.2 },
-      "accessibility": { "category": "accessibility", "label": "Accessibility", "score": 100, "weight": 0.2 }
+      "seo": {
+        "category": "seo",
+        "label": "SEO",
+        "score": 100,
+        "weight": 0.3,
+        "evaluatedRules": 1,
+        "passedRules": 1,
+        "failedRules": 0,
+        "unknownRules": 0,
+        "notApplicableRules": 0,
+        "maxPossibleWeight": 18,
+        "earnedWeight": 18
+      },
+      "shopify": {
+        "category": "shopify",
+        "label": "Shopify Best Practices",
+        "score": 0,
+        "weight": 0.3,
+        "evaluatedRules": 1,
+        "passedRules": 0,
+        "failedRules": 1,
+        "unknownRules": 0,
+        "notApplicableRules": 0,
+        "maxPossibleWeight": 18,
+        "earnedWeight": 0
+      },
+      "performance": {
+        "category": "performance",
+        "label": "Performance",
+        "score": 60,
+        "weight": 0.2,
+        "evaluatedRules": 1,
+        "passedRules": 0,
+        "failedRules": 1,
+        "unknownRules": 0,
+        "notApplicableRules": 0,
+        "maxPossibleWeight": 5,
+        "earnedWeight": 3
+      },
+      "accessibility": {
+        "category": "accessibility",
+        "label": "Accessibility",
+        "score": 100,
+        "weight": 0.2,
+        "evaluatedRules": 1,
+        "passedRules": 1,
+        "failedRules": 0,
+        "unknownRules": 0,
+        "notApplicableRules": 0,
+        "maxPossibleWeight": 10,
+        "earnedWeight": 10
+      }
     },
-    "coveragePercent": 100
+    "coveragePercent": 100,
+    "countsBySeverity": {
+      "critical": 1,
+      "high": 0,
+      "medium": 1,
+      "low": 0
+    },
+    "countsByStatus": {
+      "pass": 2,
+      "fail": 2,
+      "unknown": 0,
+      "not_applicable": 0
+    }
   },
   "rules": [
+    {
+      "id": "seo-page-title",
+      "name": "Page Title Presence, Length & Uniqueness",
+      "category": "seo",
+      "description": "Checks that every crawled page has a unique <title> tag between 15 and 65 characters.",
+      "severity": "critical",
+      "difficulty": "easy",
+      "whyItMatters": "The <title> tag is one of the strongest on-page ranking signals and shapes CTR in search results.",
+      "recommendation": "Write a concise, unique <title> (30-60 chars) for every page.",
+      "fixSteps": ["Add unique <title> tags to flagged pages."],
+      "shopifyFixSteps": [
+        "For products, edit the page title in the Search engine listing section."
+      ],
+      "docsUrl": "https://developers.google.com/search/docs/appearance/title-link",
+      "status": "pass",
+      "passRatio": 1,
+      "summary": "Both sampled example pages have unique <title> tags.",
+      "evidence": [],
+      "affectedUrls": [],
+      "checkedCount": 2,
+      "passedCount": 2,
+      "failedCount": 0
+    },
     {
       "id": "shopify-product-schema",
       "name": "Product Structured Data & Availability Schema",
       "category": "shopify",
-      "status": "fail",
+      "description": "Validates JSON-LD Product schema with name, image, price, currency, and availability.",
       "severity": "critical",
       "difficulty": "moderate",
-      "summary": "1 of 2 sampled example product pages is missing offers.availability.",
+      "whyItMatters": "Enables Google Shopping Rich Results and accurate stock status in search.",
+      "recommendation": "Output schema.org/Product JSON-LD with complete offers metadata.",
+      "fixSteps": [
+        "Include name, image, price, priceCurrency, and availability in Product JSON-LD."
+      ],
+      "shopifyFixSteps": [
+        "Review the existing theme or app markup before adding another Product block."
+      ],
+      "docsUrl": "https://developers.google.com/search/docs/appearance/structured-data/product",
+      "status": "fail",
+      "passRatio": 0,
+      "summary": "The sampled example product page is missing offers.availability.",
       "evidence": [
         {
           "url": "https://example-store.myshopify.com/products/canvas-tote",
           "detail": "Product JSON-LD is missing required field(s): offers.availability"
         }
-      ]
+      ],
+      "affectedUrls": ["https://example-store.myshopify.com/products/canvas-tote"],
+      "checkedCount": 1,
+      "passedCount": 0,
+      "failedCount": 1
+    },
+    {
+      "id": "perf-image-lazy-loading",
+      "name": "Image Lazy Loading & Explicit Dimensions",
+      "category": "performance",
+      "description": "Checks below-the-fold images for loading=\"lazy\" and explicit width/height attributes.",
+      "severity": "medium",
+      "difficulty": "easy",
+      "whyItMatters": "Reduces wasted mobile bandwidth and prevents layout shifts (CLS).",
+      "recommendation": "Add loading=\"lazy\" and intrinsic width/height attributes.",
+      "fixSteps": ["Specify width and height. Defer only images below the fold."],
+      "shopifyFixSteps": [
+        "Use image_tag with the correct aspect ratio. Lazy-load only images below the fold."
+      ],
+      "docsUrl": "https://web.dev/articles/browser-level-image-lazy-loading",
+      "status": "fail",
+      "passRatio": 0.6,
+      "summary": "4 of 10 below-the-fold images lack explicit width/height attributes.",
+      "evidence": [
+        {
+          "url": "https://example-store.myshopify.com/",
+          "detail": "Out of 10 below-the-fold image(s): 2 missing loading=\"lazy\", 4 missing width/height attributes."
+        }
+      ],
+      "affectedUrls": ["https://example-store.myshopify.com/"],
+      "checkedCount": 10,
+      "passedCount": 6,
+      "failedCount": 4
+    },
+    {
+      "id": "a11y-image-alt-text",
+      "name": "Image Alternative Text (WCAG 1.1.1)",
+      "category": "accessibility",
+      "description": "Checks that images include an alt attribute and linked images are not empty.",
+      "severity": "high",
+      "difficulty": "easy",
+      "whyItMatters": "Screen readers rely on alt text to describe product imagery to shoppers.",
+      "recommendation": "Add descriptive alt text to all product and banner images.",
+      "fixSteps": ["Set descriptive alt attributes on product <img> elements."],
+      "shopifyFixSteps": [
+        "Add meaningful alt text to informative product images. Keep decorative images silent."
+      ],
+      "docsUrl": "https://www.w3.org/WAI/tutorials/images/",
+      "status": "pass",
+      "passRatio": 1,
+      "summary": "All 14 example images include alt attributes.",
+      "evidence": [],
+      "affectedUrls": [],
+      "checkedCount": 14,
+      "passedCount": 14,
+      "failedCount": 0,
+      "manualReviewRequired": true
     }
+  ],
+  "manualChecks": [
+    {
+      "id": "manual-keyboard-checkout-drawers",
+      "category": "accessibility",
+      "title": "Keyboard navigation through cart drawer and menus",
+      "reason": "Interactive modal focus traps require manual Tab testing.",
+      "howToVerify": "Tab through header menu, product options, and cart drawer.",
+      "wcagRef": "WCAG 2.1.1 / 2.4.7"
+    }
+  ],
+  "pages": [
+    {
+      "url": "https://example-store.myshopify.com/",
+      "finalUrl": "https://example-store.myshopify.com/",
+      "pageType": "home",
+      "statusCode": 200,
+      "title": "Example Store - Everyday Carry",
+      "loadTimeMs": 310,
+      "htmlBytes": 84200,
+      "imageCount": 10,
+      "thirdPartyScripts": 2
+    },
+    {
+      "url": "https://example-store.myshopify.com/products/canvas-tote",
+      "finalUrl": "https://example-store.myshopify.com/products/canvas-tote",
+      "pageType": "product",
+      "statusCode": 200,
+      "title": "Canvas Tote - Example Store",
+      "loadTimeMs": 280,
+      "htmlBytes": 76400,
+      "imageCount": 4,
+      "thirdPartyScripts": 2
+    }
+  ],
+  "coreWebVitals": {
+    "source": "unavailable",
+    "note": "Illustrative example fixture; live audits measure timings via Playwright or PageSpeed Insights."
+  },
+  "limitations": [
+    "This is a static illustrative example report so you can preview the dashboard before running a live storefront audit."
   ]
 }

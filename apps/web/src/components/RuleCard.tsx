@@ -1,201 +1,255 @@
 "use client";
-
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
   ChevronDown,
-  ChevronRight,
+  Copy,
   ExternalLink,
   HelpCircle,
-  ShoppingBag,
-  Wrench,
+  MinusCircle,
 } from "lucide-react";
 import type { RuleResult } from "@shopaudit/shared";
+import { fixGuide } from "./fixGuide";
 
-interface RuleCardProps {
-  rule: RuleResult;
+const badges = {
+  critical: "bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-200",
+  high: "bg-orange-100 text-orange-900 dark:bg-orange-950 dark:text-orange-200",
+  medium: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
+  low: "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200",
+};
+const statuses = {
+  pass: { title: "Passed", icon: CheckCircle2, color: "accent" },
+  fail: { title: "Failed", icon: AlertCircle, color: "text-rose-700 dark:text-rose-300" },
+  not_applicable: { title: "Not applicable", icon: MinusCircle, color: "muted" },
+  unknown: { title: "Unknown", icon: HelpCircle, color: "muted" },
+};
+
+export function CopyButton({ value, label }: { value: string; label: string }) {
+  const [state, setState] = useState("");
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setState("Copied");
+    } catch {
+      setState("Select and copy the text manually.");
+    }
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <button type="button" className="btn text-xs" onClick={copy}>
+        <Copy size={14} aria-hidden />
+        {label}
+      </button>
+      <span role="status" className="text-xs muted">
+        {state}
+      </span>
+    </div>
+  );
 }
 
-const SEVERITY_BADGE: Record<RuleResult["severity"], string> = {
-  critical:
-    "bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/70",
-  high:
-    "bg-orange-100 text-orange-800 border-orange-200 dark:bg-orange-950/60 dark:text-orange-300 dark:border-orange-800/70",
-  medium:
-    "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70",
-  low:
-    "bg-sky-100 text-sky-800 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800/70",
-};
-
-const DIFFICULTY_LABEL: Record<RuleResult["difficulty"], string> = {
-  easy: "Easy fix",
-  moderate: "Moderate fix",
-  hard: "Engineering fix",
-};
-
-export function RuleCard({ rule }: RuleCardProps) {
-  const [expanded, setExpanded] = useState(rule.status === "fail" && rule.severity === "critical");
-
-  const statusIcon =
-    rule.status === "pass" ? (
-      <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-    ) : rule.status === "fail" ? (
-      <AlertCircle className="h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
-    ) : (
-      <HelpCircle className="h-5 w-5 shrink-0 text-slate-400 dark:text-slate-500" aria-hidden="true" />
-    );
+export function RuleCard({
+  rule,
+  technical = false,
+  done,
+  onToggle,
+}: {
+  rule: RuleResult;
+  technical?: boolean;
+  done?: boolean;
+  onToggle?: () => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const id = useId();
+  const guide = fixGuide(rule);
+  const { title, icon: Icon, color } = statuses[rule.status];
+  const failing = rule.status === "fail";
+  const urls = [...new Set(rule.affectedUrls)];
+  const evidence = rule.evidence
+    .map((e) =>
+      [e.url, e.detail, e.selector, e.element, e.value].filter((v) => v !== undefined).join(" · "),
+    )
+    .join("\n");
+  const snippet = [
+    rule.name,
+    rule.summary,
+    ...urls,
+    guide.where,
+    rule.recommendation,
+    ...rule.fixSteps,
+    guide.verify,
+  ].join("\n");
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white transition hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900/90 dark:hover:border-slate-700">
-      <button
-        type="button"
-        onClick={() => setExpanded((prev) => !prev)}
-        aria-expanded={expanded}
-        className="flex w-full items-start gap-3 p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
-      >
-        <div className="mt-0.5">{statusIcon}</div>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-              {rule.name}
-            </h3>
-            <span
-              className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${SEVERITY_BADGE[rule.severity]}`}
-            >
-              {rule.severity}
+    <article className="panel">
+      <h3>
+        <button
+          type="button"
+          className="flex w-full items-start gap-3 rounded-2xl p-4 text-left hover:bg-[var(--bg-canvas)] sm:p-5"
+          aria-expanded={expanded}
+          aria-controls={id}
+          onClick={() => setExpanded(!expanded)}
+        >
+          <Icon size={19} className={`mt-0.5 shrink-0 ${color}`} aria-hidden />
+          <span className="min-w-0 flex-1 tracking-normal">
+            <span className="flex flex-wrap items-center gap-2 text-xs">
+              <span className={`font-semibold ${color}`}>{title}</span>
+              {failing && (
+                <span
+                  className={`rounded-md px-2 py-0.5 font-medium capitalize ${badges[rule.severity]}`}
+                >
+                  {rule.severity}
+                </span>
+              )}
+              <span className="capitalize muted">
+                {rule.category === "seo" ? "SEO" : rule.category}
+              </span>
+              {rule.assessment && <span className="capitalize muted">{rule.assessment}</span>}
+              {failing && <span className="muted">Effort: {rule.difficulty}</span>}
+              {rule.manualReviewRequired && <span className="muted">Manual review</span>}
+              {done && <span className="accent">Marked done</span>}
             </span>
-            <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium capitalize text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-              {rule.category}
-            </span>
-            <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-400">
-              {DIFFICULTY_LABEL[rule.difficulty]}
-            </span>
-            {rule.manualReviewRequired && (
-              <span className="inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700 dark:border-indigo-800/70 dark:bg-indigo-950/60 dark:text-indigo-300">
-                Manual review note
+            <span className="mt-1.5 block text-base font-semibold tracking-tight">{rule.name}</span>
+            <span className="mt-1 block text-sm leading-6 muted">{rule.summary}</span>
+            {technical && (
+              <span className="mt-1 block font-mono text-xs muted">
+                {rule.id} · {rule.checkedCount} checked · {rule.passedCount} passed ·{" "}
+                {rule.failedCount} failed
               </span>
             )}
-          </div>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{rule.summary}</p>
-          <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
-            <span className="font-mono">{rule.id}</span>
-            {rule.checkedCount > 0 && (
-              <span>
-                Checked: {rule.checkedCount} · Passed: {rule.passedCount} · Failed: {rule.failedCount}
-              </span>
-            )}
-          </div>
-        </div>
-        <div className="mt-0.5 text-slate-400">
-          {expanded ? (
-            <ChevronDown className="h-5 w-5" aria-hidden="true" />
-          ) : (
-            <ChevronRight className="h-5 w-5" aria-hidden="true" />
-          )}
-        </div>
-      </button>
-
-      {expanded && (
-        <div className="border-t border-slate-200 px-4 py-4 text-sm dark:border-slate-800">
-          <div className="grid gap-4 md:grid-cols-2">
-            <div>
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Why It Matters
-              </h4>
-              <p className="mt-1 leading-relaxed text-slate-700 dark:text-slate-300">
-                {rule.whyItMatters}
-              </p>
-
-              {rule.status === "unknown" && rule.unknownReason && (
-                <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
-                  <strong>Why status is unknown:</strong> {rule.unknownReason}
+          </span>
+          <ChevronDown
+            size={17}
+            aria-hidden
+            className={`mt-1 shrink-0 transition-transform ${expanded ? "rotate-180" : ""}`}
+          />
+        </button>
+      </h3>
+      {onToggle && (
+        <label className="mx-4 mb-4 inline-flex items-center gap-2 text-sm sm:mx-5">
+          <input
+            type="checkbox"
+            className="size-4"
+            checked={!!done}
+            onChange={onToggle}
+            aria-label={`Mark ${rule.name} done`}
+          />
+          Mark done
+        </label>
+      )}
+      <div id={id} hidden={!expanded}>
+        {expanded && (
+          <div className="rule space-y-4 p-4 text-sm leading-6 sm:p-5">
+            <div className="grid gap-5 md:grid-cols-2">
+              <div className="min-w-0 space-y-3">
+                <div>
+                  <h4 className="font-semibold">Why it matters</h4>
+                  <p className="muted">{rule.whyItMatters}</p>
                 </div>
-              )}
-
-              {rule.manualReviewNote && (
-                <div className="mt-3 rounded-lg border border-indigo-200 bg-indigo-50/70 p-3 text-xs text-indigo-900 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-200">
-                  <strong>Manual Review Guidance:</strong> {rule.manualReviewNote}
+                {rule.unknownReason && (
+                  <p>
+                    <strong>Why unmeasured:</strong> {rule.unknownReason}
+                  </p>
+                )}
+                {rule.manualReviewNote && (
+                  <p>
+                    <strong>Manual review:</strong> {rule.manualReviewNote}
+                  </p>
+                )}
+                <div>
+                  <h4 className="font-semibold">How to reproduce</h4>
+                  <p className="muted">{guide.reproduce}</p>
                 </div>
-              )}
-            </div>
-
-            <div className="space-y-3">
-              <div>
-                <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
-                  How to Fix
-                </h4>
-                <p className="mt-1 font-medium text-slate-800 dark:text-slate-200">
-                  {rule.recommendation}
-                </p>
-                <ol className="mt-2 list-decimal space-y-1 pl-4 text-slate-700 dark:text-slate-300">
-                  {rule.fixSteps.map((step, i) => (
-                    <li key={i}>{step}</li>
-                  ))}
-                </ol>
-              </div>
-
-              {rule.shopifyFixSteps && rule.shopifyFixSteps.length > 0 && (
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 dark:border-emerald-900/70 dark:bg-emerald-950/30">
-                  <h5 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
-                    <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-                    Shopify-Specific Steps
-                  </h5>
-                  <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs text-emerald-950 dark:text-emerald-200">
-                    {rule.shopifyFixSteps.map((s, i) => (
-                      <li key={i}>{s}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {rule.evidence.length > 0 && (
-            <div className="mt-4">
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Affected URLs & Evidence ({rule.evidence.length})
-              </h4>
-              <div className="mt-2 max-h-56 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950/60">
-                {rule.evidence.map((ev, idx) => (
-                  <div
-                    key={idx}
-                    className="border-b border-slate-200/70 pb-1.5 last:border-b-0 last:pb-0 dark:border-slate-800/70"
-                  >
-                    <div className="break-all font-mono text-xs font-medium text-slate-800 dark:text-slate-200">
-                      {ev.url}
-                    </div>
-                    <div className="text-xs text-slate-600 dark:text-slate-400">{ev.detail}</div>
-                    {ev.selector && (
-                      <div className="mt-0.5 break-all font-mono text-[11px] text-slate-500">
-                        Selector: {ev.selector}
-                      </div>
-                    )}
-                    {ev.element && (
-                      <div className="mt-0.5 break-all font-mono text-[11px] text-slate-500">
-                        Asset: {ev.element}
-                      </div>
+                {failing && (
+                  <div>
+                    <h4 className="font-semibold">Affected pages ({urls.length})</h4>
+                    {urls.length ? (
+                      <ul className="mt-1 max-h-48 space-y-1 overflow-auto font-mono text-xs muted">
+                        {urls.map((u) => (
+                          <li key={u}>{u}</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="muted">No individual URL recorded. Check the evidence below.</p>
                     )}
                   </div>
-                ))}
+                )}
               </div>
+              {failing ? (
+                <div className="min-w-0 rounded-xl bg-[var(--tint)] p-4">
+                  <h4 className="font-semibold accent">How to fix it in Shopify</h4>
+                  <p className="mt-1">{guide.where}</p>
+                  <p className="mt-1 text-xs leading-5 muted">{guide.owner}</p>
+                  <p className="mt-3 font-semibold">{rule.recommendation}</p>
+                  <ol className="mt-1 list-decimal space-y-1 pl-5">
+                    {rule.fixSteps.map((step, i) => (
+                      <li key={i}>{step}</li>
+                    ))}
+                  </ol>
+                  <p className="mt-3">
+                    <strong>Verify:</strong> {guide.verify}
+                  </p>
+                  <a
+                    href={guide.source}
+                    rel="noopener noreferrer"
+                    target="_blank"
+                    className="mt-2 inline-flex items-center gap-1 text-xs font-semibold accent underline"
+                  >
+                    Shopify documentation <ExternalLink size={13} aria-hidden />
+                  </a>
+                </div>
+              ) : (
+                <div>
+                  <h4 className="font-semibold">What this check covers</h4>
+                  <p className="muted">{rule.description}</p>
+                </div>
+              )}
             </div>
-          )}
-
-          <div className="mt-3 flex justify-end">
-            <a
-              href={rule.docsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
-            >
-              Reference documentation
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-            </a>
+            {failing && guide.example && (
+              <details open={technical} className="rounded-xl bg-[var(--bg-canvas)] p-3">
+                <summary className="font-semibold">Liquid example</summary>
+                <p className="my-2 muted">
+                  Adapt to your theme on a test copy. Check for existing output before adding
+                  markup.
+                </p>
+                <pre className="overflow-x-auto rounded-lg bg-slate-950 p-3 text-xs text-white">
+                  <code>{guide.example}</code>
+                </pre>
+              </details>
+            )}
+            <details open={technical} className="rule pt-3">
+              <summary className="font-semibold">
+                Technical evidence ({rule.evidence.length})
+              </summary>
+              <p className="my-2 font-mono text-xs muted">
+                {rule.id} · Checked {rule.checkedCount} · Passed {rule.passedCount} · Failed{" "}
+                {rule.failedCount}
+              </p>
+              {evidence ? (
+                <>
+                  <pre className="mb-3 max-h-64 overflow-auto rounded-xl bg-[var(--bg-canvas)] p-4 font-mono text-xs leading-6 whitespace-pre-wrap">
+                    {evidence}
+                  </pre>
+                  <CopyButton value={evidence} label="Copy evidence" />
+                </>
+              ) : (
+                <p className="muted">No evidence items were recorded.</p>
+              )}
+            </details>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {failing && <CopyButton label="Copy fix" value={snippet} />}
+              <a
+                href={rule.docsUrl}
+                rel="noopener noreferrer"
+                target="_blank"
+                className="inline-flex items-center gap-1 text-xs font-semibold accent underline"
+              >
+                Rule reference <ExternalLink size={13} aria-hidden />
+              </a>
+            </div>
           </div>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </article>
   );
 }

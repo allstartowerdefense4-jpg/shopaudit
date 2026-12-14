@@ -1,0 +1,124 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { runStoreAudit } from "../src/auditor.js";
+import { crawlStorefront } from "../src/crawl/crawler.js";
+import { ALL_AUDIT_RULES } from "../src/rules/index.js";
+import { safeFetch, type SafeFetchResponse } from "../src/network/ssrf.js";
+
+vi.mock("../src/network/ssrf.js", async (loadOriginal) => ({
+  ...(await loadOriginal<typeof import("../src/network/ssrf.js")>()),
+  safeFetch: vi.fn(),
+}));
+
+const base = "https://example.com";
+function response(
+  url: string,
+  body: string,
+  status = 200,
+  contentType = "text/html",
+): SafeFetchResponse {
+  return {
+    url,
+    finalUrl: url,
+    status,
+    headers: { "content-type": contentType, "x-shopid": "fixture" },
+    body,
+    byteLength: Buffer.byteLength(body),
+    durationMs: 12,
+    redirected: false,
+  };
+}
+function html(title: string, content: string) {
+  return `<!doctype html><html lang="en"><head><title>${title}</title><meta name="description" content="A local fixture for testing storefront audit integration and reports."></head><body><main><h1>${title}</h1>${content}</main></body></html>`;
+}
+
+describe("controlled storefront integrations", () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  it("builds a transparent report with representative pages, progress, and inventory", async () => {
+    const events: string[] = [];
+    vi.mocked(safeFetch).mockImplementation(async (url) => {
+      const path = new URL(url).pathname;
+      if (path === "/robots.txt")
+        return response(url, "User-agent: *\nDisallow: /outside\n", 200, "text/plain");
+      if (path === "/sitemap.xml")
+        return response(
+          url,
+          `<urlset><url><loc>${base}/products/fixture</loc></url></urlset>`,
+          200,
+          "application/xml",
+        );
+      if (path === "/")
+        return response(
+          url,
+          html(
+            "Storefront fixture home",
+            '<a href="/products/fixture">Fixture</a><a href="/gone">Broken</a><a href="/outside">Excluded</a>',
+          ),
+        );
+      if (path === "/products/fixture")
+        return response(
+          url,
+          html(
+            "Storefront fixture product",
+            '<div class="product__description">A short local product fixture.</div>',
+          ),
+        );
+      return response(url, "", 404);
+    });
+
+    const report = await runStoreAudit(base, {
+      useBrowser: false,
+      mode: "quick",
+      maxPages: 2,
+      categories: ["seo"],
+      pageSpeedApiKey: "",
+      customRules: [
+        {
+          ...ALL_AUDIT_RULES[0]!,
+          id: "fixture-custom-seo",
+          evaluate: () => ({ status: "pass", summary: "A real fixture assertion" }),
+        },
+      ],
+      onProgress: (event) => events.push(event.stage),
+    });
+    expect(report.crawl).toMatchObject({ pagesCrawled: 2, pageLimit: 2, playwrightUsed: false });
+    expect(report.rules.every((rule) => rule.category === "seo")).toBe(true);
+    expect(report.rules.find((rule) => rule.id === "fixture-custom-seo")?.status).toBe("pass");
+    expect(report.inventory?.products).toEqual([
+      expect.objectContaining({ url: base + "/products/fixture", descriptionWords: 5 }),
+    ]);
+    expect(report.inventory?.brokenLinks).toEqual([
+      expect.objectContaining({ url: base + "/gone", status: 404 }),
+    ]);
+    expect(events).toContain("sitemap");
+    expect(events).toContain("reporting");
+    expect(events.at(-1)).toBe("complete");
+    expect(vi.mocked(safeFetch).mock.calls.some(([url]) => url.endsWith("/outside"))).toBe(false);
+  });
+
+  it("rejects duplicate custom IDs before crawling", async () => {
+    await expect(runStoreAudit(base, { customRules: [ALL_AUDIT_RULES[0]!] })).rejects.toThrow(
+      /duplicate/,
+    );
+    expect(safeFetch).not.toHaveBeenCalled();
+  });
+
+  it("honors disallow even when an old client passes the deprecated override", async () => {
+    vi.mocked(safeFetch).mockImplementation(async (url) =>
+      response(url, "User-agent: *\nDisallow: /\n", 200, "text/plain"),
+    );
+    const crawled = await crawlStorefront(base, { respectRobotsTxt: false });
+    expect(crawled.robotsAllowsHome).toBe(false);
+    expect(crawled.pages).toEqual([]);
+    expect(safeFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects non-HTML landing responses with a useful message", async () => {
+    vi.mocked(safeFetch).mockImplementation(async (url) =>
+      url.endsWith("robots.txt")
+        ? response(url, "", 404)
+        : response(url, "{}", 200, "application/json"),
+    );
+    await expect(crawlStorefront(base)).rejects.toThrow(/did not return accessible HTML/);
+  });
+});

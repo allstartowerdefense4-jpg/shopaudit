@@ -1,6 +1,7 @@
+import { setTimeout as wait } from "node:timers/promises";
 import type { AuditOptions } from "@shopaudit/shared";
 import { normalizeTargetUrl } from "@shopaudit/shared";
-import { safeFetch } from "../network/ssrf.js";
+import { safeFetch, type SafeFetchOptions } from "../network/ssrf.js";
 import { parseHtmlPage, classifyPageType } from "./parser.js";
 import { parseRobotsTxt, type RobotsPolicy } from "./robots.js";
 import { fetchSitemapUrls, type SitemapResult } from "./sitemap.js";
@@ -18,6 +19,7 @@ export interface CrawlOutput {
   imageAssetChecks: ImageAssetCheck[];
   blockedOrSkippedUrls: Array<{ url: string; reason: string }>;
   durationMs: number;
+  pageLimit: number;
 }
 
 function stripHashAndTracking(rawUrl: string): string {
@@ -72,6 +74,27 @@ async function mapWithConcurrency<T, R>(
   return results;
 }
 
+export function resolvePageLimit(options: AuditOptions = {}): number {
+  if (options.mode === "deep" && options.authorized !== true) {
+    throw new Error("Deep audits require authorization to audit the storefront.");
+  }
+  const maximum =
+    options.mode === "quick"
+      ? 5
+      : options.mode === "standard"
+        ? 25
+        : options.mode === "deep"
+          ? 100
+          : 30;
+  if (
+    options.maxPages !== undefined &&
+    (!Number.isSafeInteger(options.maxPages) || options.maxPages < 1)
+  ) {
+    throw new Error("Maximum pages must be a positive integer.");
+  }
+  return Math.min(options.maxPages ?? (options.mode ? maximum : 12), maximum);
+}
+
 /**
  * Crawls a public storefront respecting robots.txt, rate limits, concurrency caps,
  * and page limits. Prioritizes representative Shopify page types (home, products, collections, policies).
@@ -81,10 +104,41 @@ export async function crawlStorefront(
   options: AuditOptions = {},
 ): Promise<CrawlOutput> {
   const started = Date.now();
-  const maxPages = Math.max(1, Math.min(options.maxPages ?? 12, 30));
-  const maxConcurrency = Math.max(1, Math.min(options.maxConcurrency ?? 3, 5));
+  const signal = options.signal;
+  signal?.throwIfAborted();
+  const maxPages = resolvePageLimit(options);
+  const requestedConcurrency = options.maxConcurrency ?? 3;
+  if (!Number.isSafeInteger(requestedConcurrency) || requestedConcurrency < 1)
+    throw new Error("Concurrency must be a positive integer.");
+  const maxConcurrency = Math.min(requestedConcurrency, 5);
   const timeoutMs = options.requestTimeoutMs ?? 12_000;
-  const respectRobotsTxt = options.respectRobotsTxt ?? true;
+  const respectRobotsTxt = true;
+  const nextStart = new Map<string, number>();
+  async function crawlFetch(url: string, init: SafeFetchOptions) {
+    signal?.throwIfAborted();
+    const host = new URL(url).hostname.toLowerCase();
+    async function once() {
+      signal?.throwIfAborted();
+      const now = Date.now();
+      const reserved = Math.max(now, nextStart.get(host) ?? now);
+      nextStart.set(host, reserved + 250);
+      if (reserved > now) await wait(reserved - now, undefined, { signal });
+      return safeFetch(url, { ...init, signal });
+    }
+    const first = await once();
+    if (first.status !== 429 && first.status !== 503) return first;
+    const retryAfter = first.headers["retry-after"];
+    if (first.status === 429 && !retryAfter) return first;
+    const requestedMs = retryAfter
+      ? /^\d+$/.test(retryAfter)
+        ? Number(retryAfter) * 1000
+        : Date.parse(retryAfter) - Date.now()
+      : 500;
+    // When a server asks for a longer wait, stop instead of shortening it.
+    if (!Number.isFinite(requestedMs) || requestedMs > 2000) return first;
+    await wait(Math.max(requestedMs, 500), undefined, { signal });
+    return once();
+  }
 
   const normalized = normalizeTargetUrl(rawUrl);
   const blockedOrSkippedUrls: Array<{ url: string; reason: string }> = [];
@@ -98,11 +152,12 @@ export async function crawlStorefront(
   const robotsUrl = `${normalized.origin}/robots.txt`;
   let robots: RobotsPolicy = parseRobotsTxt("", false);
   try {
-    const robotsRes = await safeFetch(robotsUrl, { timeoutMs, maxBytes: 256_000 });
+    const robotsRes = await crawlFetch(robotsUrl, { timeoutMs, maxBytes: 256_000 });
     if (robotsRes.status >= 200 && robotsRes.status < 300) {
       robots = parseRobotsTxt(robotsRes.body, true);
     }
   } catch (err) {
+    signal?.throwIfAborted();
     blockedOrSkippedUrls.push({
       url: robotsUrl,
       reason: `robots.txt fetch failed: ${err instanceof Error ? err.message : String(err)}`,
@@ -129,6 +184,7 @@ export async function crawlStorefront(
       imageAssetChecks: [],
       blockedOrSkippedUrls,
       durationMs: Date.now() - started,
+      pageLimit: maxPages,
     };
   }
 
@@ -140,12 +196,62 @@ export async function crawlStorefront(
     total: maxPages,
   });
 
-  const homeRes = await safeFetch(normalized.toString(), {
+  const homeRes = await crawlFetch(normalized.toString(), {
     timeoutMs,
     userAgent: options.userAgent,
   });
+  const contentType = homeRes.headers["content-type"] ?? "";
+  if (
+    homeRes.status < 200 ||
+    homeRes.status >= 300 ||
+    !/text\/html|application\/xhtml\+xml/i.test(contentType) ||
+    !homeRes.body
+  ) {
+    throw new Error(
+      `The storefront did not return accessible HTML (HTTP ${homeRes.status}). Check that the URL is public and not password-protected.`,
+    );
+  }
   const homePage = parseHtmlPage(homeRes);
   const finalOrigin = new URL(homePage.finalUrl).origin;
+  if (finalOrigin !== normalized.origin) {
+    robots = parseRobotsTxt("", false);
+    try {
+      const canonicalRobots = await crawlFetch(`${finalOrigin}/robots.txt`, {
+        timeoutMs,
+        maxBytes: 256_000,
+        requiredOrigin: finalOrigin,
+      });
+      if (canonicalRobots.status >= 200 && canonicalRobots.status < 300)
+        robots = parseRobotsTxt(canonicalRobots.body, true);
+    } catch {
+      signal?.throwIfAborted();
+      blockedOrSkippedUrls.push({
+        url: `${finalOrigin}/robots.txt`,
+        reason: "Could not read canonical host robots.txt",
+      });
+    }
+    const final = new URL(homePage.finalUrl);
+    if (!robots.allowsPath(final.pathname + final.search)) {
+      blockedOrSkippedUrls.push({
+        url: final.href,
+        reason: "Blocked by canonical host robots.txt policy",
+      });
+      return {
+        targetUrl: normalized.href,
+        finalUrl: final.href,
+        origin: finalOrigin,
+        robots,
+        robotsAllowsHome: false,
+        sitemap: { found: false, urls: [], errors: [] },
+        pages: [],
+        internalLinkChecks: [],
+        imageAssetChecks: [],
+        blockedOrSkippedUrls,
+        durationMs: Date.now() - started,
+        pageLimit: maxPages,
+      };
+    }
+  }
 
   // 3. Fetch sitemap.xml
   const sitemapCandidates = [
@@ -158,7 +264,17 @@ export async function crawlStorefront(
     }),
     `${finalOrigin}/sitemap.xml`,
   ];
-  const sitemap = await fetchSitemapUrls(Array.from(new Set(sitemapCandidates)), timeoutMs);
+  options.onProgress?.({
+    stage: "sitemap",
+    message: "Reading the public sitemap and discovering representative pages",
+  });
+  const sitemap = await fetchSitemapUrls(
+    [...new Set(sitemapCandidates)],
+    timeoutMs,
+    maxPages > 30 ? 12 : 4,
+    Math.max(200, maxPages * 8),
+    signal,
+  );
 
   // 4. Build diverse candidate queue (products, collections, policies, pages)
   const visited = new Set<string>([stripHashAndTracking(homePage.finalUrl)]);
@@ -208,9 +324,15 @@ export async function crawlStorefront(
 
   // Prioritize up to 4 products, 3 collections, 2 policies, and general pages
   const buckets = {
-    product: uniqueCandidates.filter((u) => classifyPageType(u) === "product").slice(0, 4),
-    collection: uniqueCandidates.filter((u) => classifyPageType(u) === "collection").slice(0, 3),
-    policy: uniqueCandidates.filter((u) => classifyPageType(u) === "policy").slice(0, 3),
+    product: uniqueCandidates
+      .filter((u) => classifyPageType(u) === "product")
+      .slice(0, Math.max(4, Math.ceil(maxPages * 0.5))),
+    collection: uniqueCandidates
+      .filter((u) => classifyPageType(u) === "collection")
+      .slice(0, Math.max(3, Math.ceil(maxPages * 0.3))),
+    policy: uniqueCandidates
+      .filter((u) => classifyPageType(u) === "policy")
+      .slice(0, Math.max(3, Math.ceil(maxPages * 0.3))),
     other: uniqueCandidates.filter((u) => {
       const t = classifyPageType(u);
       return t === "page" || t === "other";
@@ -236,22 +358,28 @@ export async function crawlStorefront(
 
   // 5. Crawl selected pages with bounded concurrency and gentle spacing
   let crawledCount = 1;
-  await mapWithConcurrency(selectedQueue, maxConcurrency, async (target) => {
+  const sampled = await mapWithConcurrency(selectedQueue, maxConcurrency, async (target) => {
+    signal?.throwIfAborted();
     if (visited.has(target)) return;
     visited.add(target);
     try {
-      const res = await safeFetch(target, { timeoutMs, userAgent: options.userAgent });
+      const res = await crawlFetch(target, {
+        timeoutMs,
+        userAgent: options.userAgent,
+        requiredOrigin: finalOrigin,
+      });
       const contentType = res.headers["content-type"] ?? "";
       if (!contentType.includes("text/html") && !contentType.includes("application/xhtml")) {
         blockedOrSkippedUrls.push({ url: target, reason: `Non-HTML content-type: ${contentType}` });
         return;
       }
       if (res.status >= 200 && res.status < 400 && res.body.length > 0) {
-        pages.push(parseHtmlPage(res));
+        return parseHtmlPage(res);
       } else {
         blockedOrSkippedUrls.push({ url: target, reason: `HTTP ${res.status}` });
       }
     } catch (err) {
+      signal?.throwIfAborted();
       blockedOrSkippedUrls.push({
         url: target,
         reason: err instanceof Error ? err.message : String(err),
@@ -267,6 +395,18 @@ export async function crawlStorefront(
     }
   });
 
+  const finalUrls = new Set([stripHashAndTracking(homePage.finalUrl)]);
+  for (const page of sampled) {
+    if (!page) continue;
+    const key = stripHashAndTracking(page.finalUrl);
+    if (finalUrls.has(key)) continue;
+    finalUrls.add(key);
+    pages.push(page);
+  }
+  options.onProgress?.({
+    stage: "assets",
+    message: "Checking a bounded sample of internal links and image resources",
+  });
   // 6. Bounded broken internal link check (up to 25 distinct internal links)
   const linkTargets = new Map<string, string>();
   for (const page of pages) {
@@ -291,16 +431,22 @@ export async function crawlStorefront(
     maxConcurrency,
     async ([url, sourcePageUrl]): Promise<InternalLinkCheck> => {
       try {
-        let res = await safeFetch(url, { method: "HEAD", timeoutMs: Math.min(timeoutMs, 8000) });
-        if (res.status === 405 || res.status === 403) {
-          res = await safeFetch(url, {
+        let res = await crawlFetch(url, {
+          method: "HEAD",
+          timeoutMs: Math.min(timeoutMs, 8000),
+          requiredOrigin: finalOrigin,
+        });
+        if (res.status === 405 || res.status === 501) {
+          res = await crawlFetch(url, {
             method: "GET",
+            requiredOrigin: finalOrigin,
             timeoutMs: Math.min(timeoutMs, 8000),
             maxBytes: 64_000,
           });
         }
         return { url, sourcePageUrl, status: res.status };
       } catch (err) {
+        signal?.throwIfAborted();
         return {
           url,
           sourcePageUrl,
@@ -326,7 +472,7 @@ export async function crawlStorefront(
     maxConcurrency,
     async ([url, pageUrl]): Promise<ImageAssetCheck> => {
       try {
-        const res = await safeFetch(url, {
+        const res = await crawlFetch(url, {
           method: "HEAD",
           timeoutMs: Math.min(timeoutMs, 8000),
           headers: {
@@ -342,6 +488,7 @@ export async function crawlStorefront(
           status: res.status,
         };
       } catch (err) {
+        signal?.throwIfAborted();
         return {
           url,
           pageUrl,
@@ -366,5 +513,6 @@ export async function crawlStorefront(
     imageAssetChecks,
     blockedOrSkippedUrls,
     durationMs: Date.now() - started,
+    pageLimit: maxPages,
   };
 }

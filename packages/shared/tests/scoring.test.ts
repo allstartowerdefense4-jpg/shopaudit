@@ -32,7 +32,12 @@ describe("Scoring methodology & report comparison", () => {
     const rules: RuleResult[] = [
       makeRule({ id: "seo-1", category: "seo", severity: "critical", status: "pass" }),
       makeRule({ id: "seo-2", category: "seo", severity: "medium", status: "fail" }),
-      makeRule({ id: "a11y-1", category: "accessibility", severity: "critical", status: "unknown" }),
+      makeRule({
+        id: "a11y-1",
+        category: "accessibility",
+        severity: "critical",
+        status: "unknown",
+      }),
     ];
 
     const score = calculateScoreBreakdown(rules);
@@ -41,7 +46,7 @@ describe("Scoring methodology & report comparison", () => {
     expect(score.categories.accessibility.score).toBeNull();
     expect(score.overall).toBe(78);
     expect(score.coveragePercent).toBe(67);
-    expect(score.countsByStatus).toEqual({ pass: 1, fail: 1, unknown: 1 });
+    expect(score.countsByStatus).toEqual({ pass: 1, fail: 1, unknown: 1, not_applicable: 0 });
   });
 
   it("compares baseline and current reports accurately", () => {

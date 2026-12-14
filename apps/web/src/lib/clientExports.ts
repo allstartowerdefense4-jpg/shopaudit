@@ -1,3 +1,9 @@
+import {
+  exportReportToCsv,
+  exportReportToJson,
+  exportReportToHtml,
+  exportReportToMarkdown,
+} from "@shopaudit/core/reports";
 import type { AuditReport } from "@shopaudit/shared";
 
 export function downloadTextFile(filename: string, content: string, mimeType: string): void {
@@ -16,66 +22,32 @@ export function exportJsonFromClient(report: AuditReport): void {
   const host = safeFilenameHost(report.finalUrl);
   downloadTextFile(
     `shopaudit-${host}.json`,
-    JSON.stringify(report, null, 2),
+    exportReportToJson(report),
     "application/json;charset=utf-8",
   );
 }
 
-function csvCell(value: unknown): string {
-  const str = String(value ?? "");
-  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
-  return `"${safe.replace(/"/g, '""')}"`;
+export function exportCsvFromClient(report: AuditReport): void {
+  downloadTextFile(
+    `shopaudit-${safeFilenameHost(report.finalUrl)}.csv`,
+    exportReportToCsv(report),
+    "text/csv;charset=utf-8",
+  );
 }
 
-export function exportCsvFromClient(report: AuditReport): void {
-  const headers = [
-    "Rule ID",
-    "Category",
-    "Name",
-    "Status",
-    "Severity",
-    "Difficulty",
-    "Summary",
-    "Checked Count",
-    "Passed Count",
-    "Failed Count",
-    "Affected URLs",
-    "Evidence Details",
-    "Recommendation",
-    "Fix Steps",
-    "Shopify Fix Steps",
-    "Docs URL",
-  ];
-  const rows = [headers.map(csvCell).join(",")];
-  for (const rule of report.rules) {
-    rows.push(
-      [
-        rule.id,
-        rule.category,
-        rule.name,
-        rule.status,
-        rule.severity,
-        rule.difficulty,
-        rule.summary,
-        rule.checkedCount,
-        rule.passedCount,
-        rule.failedCount,
-        rule.affectedUrls.join(" | "),
-        rule.evidence.map((e) => `${e.url}: ${e.detail}`).join(" | "),
-        rule.recommendation,
-        rule.fixSteps.join(" | "),
-        (rule.shopifyFixSteps ?? []).join(" | "),
-        rule.docsUrl,
-      ]
-        .map(csvCell)
-        .join(","),
-    );
-  }
-  const host = safeFilenameHost(report.finalUrl);
+export function exportHtmlFromClient(report: AuditReport): void {
   downloadTextFile(
-    `shopaudit-${host}.csv`,
-    rows.join("\r\n"),
-    "text/csv;charset=utf-8",
+    `shopaudit-${safeFilenameHost(report.finalUrl)}.html`,
+    exportReportToHtml(report),
+    "text/html;charset=utf-8",
+  );
+}
+
+export function exportMarkdownFromClient(report: AuditReport): void {
+  downloadTextFile(
+    `shopaudit-${safeFilenameHost(report.finalUrl)}.md`,
+    exportReportToMarkdown(report),
+    "text/markdown;charset=utf-8",
   );
 }
 

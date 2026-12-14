@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "ShopAudit — Free Open-Source Shopify Storefront Auditor",
+  title: "ShopAudit | Shopify storefront audits",
   description:
-    "Audit public Shopify storefronts for SEO, Performance, Shopify best practices, and WCAG Accessibility. Free, open source, and self-hostable.",
+    "Check public Shopify stores for search, product, performance and accessibility issues. Review evidence, prioritize fixes and compare results with an open-source auditor.",
 };
 
 export default function RootLayout({

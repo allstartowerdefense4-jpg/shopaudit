@@ -2,6 +2,10 @@ import type { ManualCheckItem, RuleResult } from "@shopaudit/shared";
 import type { AuditContext } from "../crawl/types.js";
 import { accessibilityRules } from "./accessibility.js";
 import { performanceRules } from "./performance.js";
+import { semanticsRules } from "./semantics.js";
+import { discoveryRules } from "./discovery.js";
+import { catalogRules } from "./catalog.js";
+import { budgetRules } from "./budgets.js";
 import { seoRules } from "./seo.js";
 import { shopifyRules } from "./shopify.js";
 import {
@@ -14,31 +18,54 @@ import { buildRuleResult, type AuditRule } from "./types.js";
 
 export const ALL_AUDIT_RULES: AuditRule[] = [
   ...seoRules,
+  ...discoveryRules,
   twitterCardsRule,
   ...performanceRules,
+  ...budgetRules,
   htmlPayloadRule,
   ...shopifyRules,
+  ...catalogRules,
   faviconRule,
   hreflangRule,
   ...accessibilityRules,
+  ...semanticsRules,
 ];
 
-export async function runAllRules(ctx: AuditContext): Promise<RuleResult[]> {
-  const results: RuleResult[] = [];
-  for (const rule of ALL_AUDIT_RULES) {
-    try {
-      const evaluation = await rule.evaluate(ctx);
-      results.push(buildRuleResult(rule, evaluation));
-    } catch (err) {
-      results.push(
-        buildRuleResult(rule, {
-          status: "unknown",
-          summary: "Rule evaluation encountered an unexpected error.",
-          unknownReason: err instanceof Error ? err.message : String(err),
-        }),
-      );
+export async function runRule(ctx: AuditContext, rule: AuditRule): Promise<RuleResult> {
+  try {
+    const evaluation = await rule.evaluate(ctx);
+    if (!["pass", "fail", "unknown", "not_applicable"].includes(evaluation.status)) {
+      throw new TypeError("Invalid evaluation status");
     }
+    const result = buildRuleResult(rule, evaluation);
+    if (
+      ![result.checkedCount, result.passedCount, result.failedCount].every(
+        (value) => Number.isSafeInteger(value) && value >= 0,
+      ) ||
+      (result.checkedCount > 0 && result.passedCount + result.failedCount > result.checkedCount) ||
+      (result.passRatio !== undefined &&
+        (!Number.isFinite(result.passRatio) || result.passRatio < 0 || result.passRatio > 1))
+    ) {
+      throw new TypeError("Invalid rule counts");
+    }
+    return result;
+  } catch {
+    // Keep a failing extension isolated. Error messages can include secrets,
+    // request bodies or stack paths and do not belong in an exported audit.
+    return buildRuleResult(rule, {
+      status: "unknown",
+      summary: "Rule evaluation encountered an unexpected error.",
+      unknownReason: "The rule could not produce a valid measurement.",
+    });
   }
+}
+
+export async function runAllRules(
+  ctx: AuditContext,
+  rules: readonly AuditRule[] = ALL_AUDIT_RULES,
+): Promise<RuleResult[]> {
+  const results: RuleResult[] = [];
+  for (const rule of rules) results.push(await runRule(ctx, rule));
   return results;
 }
 

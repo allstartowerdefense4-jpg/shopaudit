@@ -26,9 +26,9 @@ export function ScoreGauge({ score, size = 136, label = "Overall score" }: Score
     score === null
       ? "text-slate-400 dark:text-slate-500"
       : score >= 85
-        ? "text-emerald-600 dark:text-emerald-400"
+        ? "text-emerald-700 dark:text-emerald-400"
         : score >= 60
-          ? "text-amber-600 dark:text-amber-400"
+          ? "text-amber-800 dark:text-amber-400"
           : "text-rose-600 dark:text-rose-400";
 
   return (
@@ -63,9 +63,7 @@ export function ScoreGauge({ score, size = 136, label = "Overall score" }: Score
         <span className={`text-3xl font-bold tracking-tight ${textColor}`}>
           {score !== null ? score : "N/A"}
         </span>
-        <span className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
-          out of 100
-        </span>
+        <span className="text-[10px] font-medium uppercase tracking-wide muted">out of 100</span>
       </div>
     </div>
   );

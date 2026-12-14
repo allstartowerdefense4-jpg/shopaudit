@@ -1,7 +1,7 @@
 import type { ParsedPage } from "../crawl/types.js";
 import type { AuditRule, RuleEvaluation } from "./types.js";
 
-function htmlPages(pages: ParsedPage[]): ParsedPage[] {
+export function htmlPages(pages: ParsedPage[]): ParsedPage[] {
   return pages.filter((page) => {
     const contentType = page.headers["content-type"]?.toLowerCase();
     return (

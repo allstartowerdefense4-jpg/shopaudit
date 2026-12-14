@@ -9,7 +9,9 @@ export async function gatherCoreWebVitals(
   targetUrl: string,
   playwright: PlaywrightRunResult,
   pageSpeedApiKey?: string,
+  signal?: AbortSignal,
 ): Promise<CoreWebVitalsData> {
+  signal?.throwIfAborted();
   const apiKey = pageSpeedApiKey?.trim() || process.env.PAGESPEED_API_KEY?.trim();
 
   if (apiKey) {
@@ -21,36 +23,61 @@ export async function gatherCoreWebVitals(
       endpoint.searchParams.set("key", apiKey);
 
       const res = await fetch(endpoint.toString(), {
-        signal: AbortSignal.timeout(20_000),
+        signal: signal
+          ? AbortSignal.any([signal, AbortSignal.timeout(20_000)])
+          : AbortSignal.timeout(20_000),
       });
 
       if (res.ok) {
         const data = (await res.json()) as {
+          loadingExperience?: { metrics?: Record<string, { percentile?: number }> };
+          originLoadingExperience?: { metrics?: Record<string, { percentile?: number }> };
           lighthouseResult?: {
             categories?: { performance?: { score?: number } };
             audits?: Record<string, { numericValue?: number }>;
           };
         };
+        type Field = NonNullable<CoreWebVitalsData["field"]>;
+        function fieldMetrics(
+          scope: Field["scope"],
+          metrics?: Record<string, { percentile?: number }>,
+        ): Field | undefined {
+          const lcpMs = roundOpt(metrics?.LARGEST_CONTENTFUL_PAINT_MS?.percentile);
+          const inpMs = roundOpt(metrics?.INTERACTION_TO_NEXT_PAINT?.percentile);
+          const clsPercentile = roundOpt(metrics?.CUMULATIVE_LAYOUT_SHIFT_SCORE?.percentile);
+          if (lcpMs === undefined && inpMs === undefined && clsPercentile === undefined) return;
+          return {
+            scope,
+            lcpMs,
+            inpMs,
+            cls: clsPercentile === undefined ? undefined : clsPercentile / 100,
+          };
+        }
+        const field =
+          fieldMetrics("page", data.loadingExperience?.metrics) ??
+          fieldMetrics("origin", data.originLoadingExperience?.metrics);
         const audits = data.lighthouseResult?.audits;
         const perfScore = data.lighthouseResult?.categories?.performance?.score;
         if (audits) {
           return {
             source: "pagespeed_insights",
             lcpMs: roundOpt(audits["largest-contentful-paint"]?.numericValue),
-            cls: audits["cumulative-layout-shift"]?.numericValue !== undefined
-              ? Number(audits["cumulative-layout-shift"].numericValue.toFixed(4))
-              : undefined,
+            cls:
+              audits["cumulative-layout-shift"]?.numericValue !== undefined
+                ? Number(audits["cumulative-layout-shift"].numericValue.toFixed(4))
+                : undefined,
             fcpMs: roundOpt(audits["first-contentful-paint"]?.numericValue),
             ttfbMs: roundOpt(audits["server-response-time"]?.numericValue),
             speedIndexMs: roundOpt(audits["speed-index"]?.numericValue),
-            inpMs: roundOpt(audits["interaction-to-next-paint"]?.numericValue),
+            field,
             performanceScore:
               typeof perfScore === "number" ? Math.round(perfScore * 100) : undefined,
-            note: "Measured via Google PageSpeed Insights (mobile strategy).",
+            note: "PageSpeed Insights mobile lab results. CrUX field percentiles, when available, are reported separately.",
           };
         }
       }
     } catch {
+      signal?.throwIfAborted();
       // Degrade gracefully to Playwright timings below
     }
   }
@@ -63,8 +90,7 @@ export async function gatherCoreWebVitals(
       cls: homePw.cls ?? undefined,
       fcpMs: homePw.fcpMs ?? undefined,
       ttfbMs: homePw.ttfbMs ?? undefined,
-      note:
-        "Measured locally via headless Chromium Navigation/Paint/LCP observers (desktop viewport). Provide a Google PageSpeed Insights API key for Lighthouse mobile lab scores and field INP.",
+      note: "Measured locally via headless Chromium Navigation/Paint/LCP observers (desktop viewport). Provide a Google PageSpeed Insights API key for Lighthouse mobile lab scores and field INP.",
     };
   }
 

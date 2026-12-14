@@ -10,6 +10,9 @@ inputs:
   fail-on:
     description: Minimum failing severity (critical, high, medium, low); empty reports only.
     default: ""
+  baseline:
+    description: Optional path to an earlier JSON report relative to the caller's workspace.
+    default: ""
   browser:
     description: Enable Chromium and axe checks (true or false).
     default: "false"
@@ -48,5 +51,6 @@ runs:
         SHOPAUDIT_URL: ${{ inputs.url }}
         SHOPAUDIT_MAX_PAGES: ${{ inputs.max-pages }}
         SHOPAUDIT_FAIL_ON: ${{ inputs.fail-on }}
+        SHOPAUDIT_BASELINE: ${{ inputs.baseline }}
         SHOPAUDIT_BROWSER: ${{ inputs.browser }}
       run: node scripts/run-action.mjs

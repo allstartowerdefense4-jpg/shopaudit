@@ -2,7 +2,7 @@ export type AuditCategory = "seo" | "performance" | "shopify" | "accessibility";
 
 export type RuleSeverity = "critical" | "high" | "medium" | "low";
 
-export type RuleStatus = "pass" | "fail" | "unknown";
+export type RuleStatus = "pass" | "fail" | "unknown" | "not_applicable";
 
 export type FixDifficulty = "easy" | "moderate" | "hard";
 
@@ -16,6 +16,7 @@ export interface EvidenceItem {
 
 export interface RuleMetadata {
   id: string;
+  assessment?: "confirmed" | "recommendation" | "heuristic";
   name: string;
   category: AuditCategory;
   description: string;
@@ -60,6 +61,7 @@ export interface CategoryScore {
   passedRules: number;
   failedRules: number;
   unknownRules: number;
+  notApplicableRules?: number;
   maxPossibleWeight: number;
   earnedWeight: number;
 }
@@ -71,7 +73,9 @@ export interface ScoreBreakdown {
   categories: Record<AuditCategory, CategoryScore>;
   coveragePercent: number;
   countsBySeverity: Record<RuleSeverity, number>;
-  countsByStatus: Record<RuleStatus, number>;
+  countsByStatus: Record<Exclude<RuleStatus, "not_applicable">, number> & {
+    not_applicable?: number;
+  };
 }
 
 export interface ShopifyDetection {
@@ -98,6 +102,17 @@ export interface PageSummary {
   thirdPartyScripts: number;
 }
 
+export type ResourceKind = "document" | "script" | "style" | "image" | "font" | "other";
+
+export interface BrowserResourceTotals {
+  pageUrl: string;
+  observedRequests: number;
+  measuredRequests: number;
+  measuredTransferBytes: number | null;
+  thirdPartyMeasuredBytes: number | null;
+  byType: Record<ResourceKind, number>;
+}
+
 export interface CoreWebVitalsData {
   source: "pagespeed_insights" | "playwright_timing" | "unavailable";
   lcpMs?: number;
@@ -107,6 +122,12 @@ export interface CoreWebVitalsData {
   ttfbMs?: number;
   speedIndexMs?: number;
   performanceScore?: number;
+  field?: {
+    scope: "page" | "origin";
+    lcpMs?: number;
+    cls?: number;
+    inpMs?: number;
+  };
   note?: string;
 }
 
@@ -127,6 +148,35 @@ export interface CrawlSummary {
   blockedOrSkippedUrls: Array<{ url: string; reason: string }>;
 }
 
+export interface AuditInventory {
+  previewPages?: Array<{
+    url: string;
+    title: string | null;
+    description: string | null;
+    socialTitle: string | null;
+    socialDescription: string | null;
+    socialImage: string | null;
+  }>;
+  products: Array<{
+    url: string;
+    title: string | null;
+    imageCount: number;
+    descriptionWords: number | null;
+    findings: Array<{ id: string; name: string; severity: RuleSeverity }>;
+  }>;
+  images: Array<{
+    url: string;
+    pages: string[];
+    width: string | null;
+    height: string | null;
+    loading: string | null;
+    missingAlt: boolean;
+    bytes: number | null;
+    format: string | null;
+  }>;
+  brokenLinks: Array<{ url: string; sourceUrl: string; status: number }>;
+}
+
 export interface AuditReport {
   version: string;
   id: string;
@@ -140,6 +190,8 @@ export interface AuditReport {
   manualChecks: ManualCheckItem[];
   pages: PageSummary[];
   coreWebVitals: CoreWebVitalsData;
+  resourceTotals?: BrowserResourceTotals[];
+  inventory?: AuditInventory;
   limitations: string[];
 }
 
@@ -155,21 +207,38 @@ export interface AuditComparison {
   newlyFailed: RuleResult[];
   unchangedFailed: RuleResult[];
   persistentUnknown: RuleResult[];
+  warnings?: string[];
+  coverageDelta?: number;
 }
 
+export type AuditMode = "quick" | "standard" | "deep";
+
 export interface AuditOptions {
+  signal?: AbortSignal;
+  mode?: AuditMode;
+  authorized?: boolean;
+  categories?: AuditCategory[];
   maxPages?: number;
   maxConcurrency?: number;
   requestTimeoutMs?: number;
   userAgent?: string;
   useBrowser?: boolean;
   pageSpeedApiKey?: string;
+  /** @deprecated Public storefront audits always honor robots.txt. */
   respectRobotsTxt?: boolean;
   onProgress?: (event: AuditProgressEvent) => void;
 }
 
 export interface AuditProgressEvent {
-  stage: "validating" | "crawling" | "browser" | "evaluating" | "complete";
+  stage:
+    | "validating"
+    | "sitemap"
+    | "crawling"
+    | "assets"
+    | "browser"
+    | "evaluating"
+    | "reporting"
+    | "complete";
   message: string;
   completed?: number;
   total?: number;

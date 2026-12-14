@@ -10,14 +10,13 @@ export const performanceRules: AuditRule[] = [
       "Samples storefront images to detect oversized payloads (>300 KB) or unoptimized legacy formats (JPEG/PNG/GIF over 120 KB).",
     severity: "high",
     difficulty: "moderate",
-    whyItMatters:
-      "Images typically account for 50–75% of total storefront page weight. Heavy images delay Largest Contentful Paint (LCP) and increase bounce rates on mobile connections.",
+    whyItMatters: "Heavy images can delay the largest visible content on mobile connections.",
     recommendation:
       "Serve responsive WebP or AVIF images sized appropriately for the container and compress large hero/product assets under 200–300 KB.",
     fixSteps: [
       "Compress oversized product and banner images before uploading.",
       "Serve WebP or AVIF when supported by the visitor's browser.",
-      "Avoid loading multi-megabyte full-resolution originals in product cards.",
+      "Avoid loading full-resolution originals in small product cards.",
     ],
     shopifyFixSteps: [
       "Use Liquid's {{ image | image_url: width: 1200 | image_tag }} filter instead of raw asset URLs — Shopify CDN automatically negotiates WebP/AVIF.",
@@ -26,7 +25,12 @@ export const performanceRules: AuditRule[] = [
     docsUrl: "https://web.dev/articles/choose-the-right-image-format",
     evaluate(ctx) {
       const validSamples = ctx.imageAssetChecks.filter(
-        (c) => c.status !== null && c.status < 400 && c.byteLength !== null,
+        (c) =>
+          c.status !== null &&
+          c.status >= 200 &&
+          c.status < 300 &&
+          c.byteLength !== null &&
+          c.byteLength > 0,
       );
       if (validSamples.length === 0) {
         return {
@@ -52,7 +56,7 @@ export const performanceRules: AuditRule[] = [
             detail: `Oversized image (${kb} KB, ${ct || "unknown type"}) exceeds 300 KB threshold.`,
             value: kb,
           });
-        } else if (!isModern && bytes > 120 * 1024) {
+        } else if (!isModern && /^image\/(jpeg|png|gif)\b/.test(ct) && bytes > 120 * 1024) {
           evidence.push({
             url: img.pageUrl,
             element: img.url,
@@ -79,18 +83,18 @@ export const performanceRules: AuditRule[] = [
   },
   {
     id: "perf-image-lazy-loading",
-    name: "Image Lazy Loading & Explicit Dimensions",
+    name: "Later Image Lazy-Loading Opportunities",
     category: "performance",
     description:
-      "Checks below-the-fold images for loading=\"lazy\" and all images for explicit width/height attributes to reduce CLS.",
+      "Reviews image tags after the first two in source order, excluding explicit high-priority images. This does not measure visibility or the actual fold.",
     severity: "medium",
     difficulty: "easy",
     whyItMatters:
       "Eagerly downloading every product thumbnail off-screen wastes bandwidth and delays above-the-fold rendering, while missing width/height causes layout shifts.",
     recommendation:
-      "Add loading=\"lazy\" to below-the-fold images (keep hero/LCP images eager) and always specify intrinsic width and height attributes.",
+      'Add loading="lazy" to below-the-fold images (keep hero/LCP images eager) and always specify intrinsic width and height attributes.',
     fixSteps: [
-      "Add loading=\"lazy\" to product grid, gallery, and footer images.",
+      'Add loading="lazy" to product grid, gallery, and footer images.',
       "Do NOT lazy-load the primary hero or LCP image (first image above the fold).",
       "Add width and height attributes matching the image aspect ratio.",
     ],
@@ -116,27 +120,27 @@ export const performanceRules: AuditRule[] = [
         if (belowFold.length === 0) continue;
 
         let missingLazy = 0;
-        let missingDims = 0;
+
         for (const img of belowFold) {
           totalChecked += 1;
           const hasLazy = img.loading === "lazy";
-          const hasDims = Boolean(img.width && img.height);
+
           if (!hasLazy) missingLazy += 1;
-          if (!hasDims) missingDims += 1;
-          if (hasLazy && hasDims) passed += 1;
+
+          if (hasLazy) passed += 1;
         }
 
-        if (missingLazy > 0 || missingDims > 0) {
+        if (missingLazy > 0) {
           evidence.push({
             url: page.finalUrl,
-            detail: `Out of ${belowFold.length} below-the-fold image(s): ${missingLazy} missing loading="lazy", ${missingDims} missing width/height attributes.`,
+            detail: `Out of ${belowFold.length} later image(s): ${missingLazy} without loading="lazy". Verify actual position.`,
           });
         }
       }
 
       if (totalChecked === 0) {
         return {
-          status: "unknown",
+          status: "not_applicable",
           summary: "Too few images on crawled pages to evaluate below-the-fold lazy loading.",
           unknownReason: "Fewer than 3 images found per page.",
         };
@@ -149,8 +153,8 @@ export const performanceRules: AuditRule[] = [
         failedCount: totalChecked - passed,
         summary:
           evidence.length === 0
-            ? `All ${totalChecked} below-the-fold images include lazy loading and explicit dimensions.`
-            : `${totalChecked - passed} of ${totalChecked} below-the-fold images lack lazy loading or dimensions.`,
+            ? `All ${totalChecked} later images include lazy loading.`
+            : `${totalChecked - passed} of ${totalChecked} later images lack lazy loading. Verify actual position.`,
         evidence,
       };
     },
@@ -172,7 +176,7 @@ export const performanceRules: AuditRule[] = [
       "Inline critical above-the-fold CSS where practical and keep external stylesheets minimal (<= 6).",
     ],
     shopifyFixSteps: [
-      "Inspect theme.liquid <head> for third-party app snippets adding synchronous <script> tags and add defer=\"defer\".",
+      'Inspect theme.liquid <head> for third-party app snippets adding synchronous <script> tags and add defer="defer".',
       "Disable unused theme features or legacy jQuery scripts injected by uninstalled apps.",
     ],
     docsUrl: "https://web.dev/articles/render-blocking-resources",
@@ -190,12 +194,7 @@ export const performanceRules: AuditRule[] = [
 
       for (const page of ctx.pages) {
         const blockingScripts = page.scripts.filter(
-          (s) =>
-            s.inHead &&
-            !s.async &&
-            !s.defer &&
-            s.type !== "module" &&
-            !(s.src ?? "").includes("trekkie"),
+          (s) => s.inHead && !s.async && !s.defer && s.type !== "module",
         );
         const blockingCss = page.stylesheets.filter(
           (st) => st.inHead && (!st.media || st.media === "all" || st.media === "screen"),
@@ -262,9 +261,7 @@ export const performanceRules: AuditRule[] = [
       for (const page of ctx.pages) {
         const origins = Array.from(
           new Set(
-            page.scripts
-              .filter((s) => s.isThirdParty && s.origin)
-              .map((s) => s.origin as string),
+            page.scripts.filter((s) => s.isThirdParty && s.origin).map((s) => s.origin as string),
           ),
         );
 
@@ -294,18 +291,18 @@ export const performanceRules: AuditRule[] = [
   },
   {
     id: "perf-core-web-vitals",
-    name: "Core Web Vitals (LCP, CLS & TTFB)",
+    name: "Lab loading diagnostics (LCP, CLS and TTFB)",
     category: "performance",
     description:
       "Evaluates Largest Contentful Paint (LCP <= 2500 ms), Cumulative Layout Shift (CLS <= 0.1), and TTFB (<= 800 ms) when runtime measurements are available.",
     severity: "high",
     difficulty: "hard",
     whyItMatters:
-      "Google's Core Web Vitals directly measure real user loading speed and visual stability, influencing both search rankings and storefront conversion rates.",
+      "A slow first response, late main image or unstable layout can frustrate shoppers. These lab measurements are not a field Core Web Vitals assessment.",
     recommendation:
       "Keep LCP under 2.5s, CLS under 0.1, and TTFB under 800ms by preloading hero images, reserving image/banner heights, and minimizing render-blocking JS.",
     fixSteps: [
-      "Optimize LCP element (usually hero banner or main product photo) with fetchpriority=\"high\" and fast CDN sizing.",
+      'Optimize LCP element (usually hero banner or main product photo) with fetchpriority="high" and fast CDN sizing.',
       "Eliminate CLS by reserving explicit aspect ratios on images, announcement bars, and dynamic review badges.",
       "Reduce server/edge TTFB by avoiding heavy Liquid loops and excessive section rendering.",
     ],
@@ -319,7 +316,7 @@ export const performanceRules: AuditRule[] = [
       if (cwv.source === "unavailable") {
         return {
           status: "unknown",
-          summary: "Core Web Vitals could not be measured in this run.",
+          summary: "Lab timings could not be measured in this run.",
           unknownReason: cwv.note ?? "Playwright and PageSpeed Insights were both unavailable.",
         };
       }
@@ -328,7 +325,7 @@ export const performanceRules: AuditRule[] = [
       let checks = 0;
       let passed = 0;
 
-      if (typeof cwv.lcpMs === "number") {
+      if (typeof cwv.lcpMs === "number" && Number.isFinite(cwv.lcpMs) && cwv.lcpMs >= 0) {
         checks += 1;
         if (cwv.lcpMs > 2500) {
           evidence.push({
@@ -341,7 +338,7 @@ export const performanceRules: AuditRule[] = [
         }
       }
 
-      if (typeof cwv.cls === "number") {
+      if (typeof cwv.cls === "number" && Number.isFinite(cwv.cls) && cwv.cls >= 0) {
         checks += 1;
         if (cwv.cls > 0.1) {
           evidence.push({
@@ -354,7 +351,7 @@ export const performanceRules: AuditRule[] = [
         }
       }
 
-      if (typeof cwv.ttfbMs === "number") {
+      if (typeof cwv.ttfbMs === "number" && Number.isFinite(cwv.ttfbMs) && cwv.ttfbMs >= 0) {
         checks += 1;
         if (cwv.ttfbMs > 800) {
           evidence.push({
@@ -371,7 +368,8 @@ export const performanceRules: AuditRule[] = [
         return {
           status: "unknown",
           summary: "Browser ran, but no LCP/CLS/TTFB entries were captured.",
-          unknownReason: "PerformanceObserver did not emit LCP/CLS/TTFB metrics within the page load window.",
+          unknownReason:
+            "PerformanceObserver did not emit LCP/CLS/TTFB metrics within the page load window.",
         };
       }
 
@@ -382,8 +380,8 @@ export const performanceRules: AuditRule[] = [
         failedCount: evidence.length,
         summary:
           evidence.length === 0
-            ? `Measured Core Web Vitals passed thresholds (${cwv.source}).`
-            : `${evidence.length} of ${checks} measured Core Web Vitals exceeded recommended thresholds.`,
+            ? `Measured lab timings met the review thresholds (${cwv.source}).`
+            : `${evidence.length} of ${checks} lab observations exceeded review thresholds.`,
         evidence,
       };
     },

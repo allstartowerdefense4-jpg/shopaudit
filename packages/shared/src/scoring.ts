@@ -9,7 +9,7 @@ import type {
   ScoreBreakdown,
 } from "./types.js";
 
-export const SCORING_METHODOLOGY_VERSION = "1.0.0";
+export const SCORING_METHODOLOGY_VERSION = "1.1.0";
 
 export const SEVERITY_WEIGHTS: Record<RuleSeverity, number> = {
   critical: 18,
@@ -51,6 +51,7 @@ export function calculateScoreBreakdown(rules: RuleResult[]): ScoreBreakdown {
     pass: 0,
     fail: 0,
     unknown: 0,
+    not_applicable: 0,
   };
 
   for (const rule of rules) {
@@ -67,10 +68,15 @@ export function calculateScoreBreakdown(rules: RuleResult[]): ScoreBreakdown {
     let passedRules = 0;
     let failedRules = 0;
     let unknownRules = 0;
+    let notApplicableRules = 0;
 
     for (const rule of catRules) {
       if (rule.status === "unknown") {
         unknownRules += 1;
+        continue;
+      }
+      if (rule.status === "not_applicable") {
+        notApplicableRules += 1;
         continue;
       }
       const weight = SEVERITY_WEIGHTS[rule.severity];
@@ -82,9 +88,7 @@ export function calculateScoreBreakdown(rules: RuleResult[]): ScoreBreakdown {
       } else {
         failedRules += 1;
         const ratio =
-          typeof rule.passRatio === "number"
-            ? Math.max(0, Math.min(1, rule.passRatio))
-            : 0;
+          typeof rule.passRatio === "number" ? Math.max(0, Math.min(1, rule.passRatio)) : 0;
         // Partial credit up to 0.75 for partially passing multi-page rules so fixing pages visibly helps,
         // while keeping a full pass distinct at 1.0.
         earnedWeight += weight * Math.min(0.75, ratio);
@@ -104,6 +108,7 @@ export function calculateScoreBreakdown(rules: RuleResult[]): ScoreBreakdown {
       passedRules,
       failedRules,
       unknownRules,
+      notApplicableRules,
       maxPossibleWeight,
       earnedWeight: Number(earnedWeight.toFixed(2)),
     };
@@ -122,16 +127,15 @@ export function calculateScoreBreakdown(rules: RuleResult[]): ScoreBreakdown {
   const overall =
     activeCategoryWeightSum > 0 ? Math.round(weightedScoreSum / activeCategoryWeightSum) : null;
 
-  const totalRules = rules.length;
+  const totalRules = rules.length - countsByStatus.not_applicable;
   const evaluatedTotal = countsByStatus.pass + countsByStatus.fail;
-  const coveragePercent =
-    totalRules > 0 ? Math.round((evaluatedTotal / totalRules) * 100) : 0;
+  const coveragePercent = totalRules > 0 ? Math.round((evaluatedTotal / totalRules) * 100) : 0;
 
   return {
     overall,
     methodologyVersion: SCORING_METHODOLOGY_VERSION,
     formulaDescription:
-      "Each rule is weighted by severity (Critical=18, High=10, Medium=5, Low=2). Unknown rules are excluded from denominators and reported via Coverage %. Category scores combine into the overall score (SEO 30%, Shopify 30%, Performance 20%, Accessibility 20%, re-normalized across evaluated categories).",
+      "Each rule is weighted by severity (Critical=18, High=10, Medium=5, Low=2). Unknown and not-applicable rules are excluded from score denominators. Coverage measures evaluated applicable rules; unknown rules remain in its denominator. Category scores combine into the overall score (SEO 30%, Shopify 30%, Performance 20%, Accessibility 20%, re-normalized across evaluated categories).",
     categories,
     coveragePercent,
     countsBySeverity,
@@ -160,15 +164,27 @@ export function compareReports(baseline: AuditReport, current: AuditReport): Aud
     }
   }
 
+  const warnings: string[] = [];
+  const sameMethod = baseline.score.methodologyVersion === current.score.methodologyVersion;
+  if (!sameMethod)
+    warnings.push("Scoring methodology differs; numerical score deltas are unavailable.");
+  const sample = (report: AuditReport) =>
+    (report.pages ?? [])
+      .map((p) => p.finalUrl)
+      .sort()
+      .join("\n");
+  if (sample(baseline) !== sample(current)) warnings.push("The audits sampled different pages.");
+  if (baseline.coreWebVitals?.source !== current.coreWebVitals?.source)
+    warnings.push("Performance measurements use different sources.");
   const categoryDeltas = {} as Record<AuditCategory, number | null>;
   for (const cat of ALL_CATEGORIES) {
     const bScore = baseline.score.categories[cat]?.score ?? null;
     const cScore = current.score.categories[cat]?.score ?? null;
-    categoryDeltas[cat] = bScore !== null && cScore !== null ? cScore - bScore : null;
+    categoryDeltas[cat] = sameMethod && bScore !== null && cScore !== null ? cScore - bScore : null;
   }
 
   const overallDelta =
-    baseline.score.overall !== null && current.score.overall !== null
+    sameMethod && baseline.score.overall !== null && current.score.overall !== null
       ? current.score.overall - baseline.score.overall
       : null;
 
@@ -184,5 +200,7 @@ export function compareReports(baseline: AuditReport, current: AuditReport): Aud
     newlyFailed,
     unchangedFailed,
     persistentUnknown,
+    warnings,
+    coverageDelta: current.score.coveragePercent - baseline.score.coveragePercent,
   };
 }

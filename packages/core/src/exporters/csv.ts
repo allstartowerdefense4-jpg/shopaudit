@@ -2,7 +2,7 @@ import type { AuditReport } from "@shopaudit/shared";
 
 function csvCell(value: unknown): string {
   const str = String(value ?? "");
-  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  const safe = /^(?:[\t\r\n]|\s*[=+\-@＝＋－＠])/.test(str) ? `'${str}` : str;
   return `"${safe.replace(/"/g, '""')}"`;
 }
 

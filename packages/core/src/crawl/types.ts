@@ -22,6 +22,10 @@ export interface ImageInfo {
   srcset: string | null;
   inAnchor: boolean;
   isFirstScreenCandidate: boolean;
+  highPriority?: boolean;
+  productMedia?: boolean;
+  sizes?: string | null;
+  linkHasName?: boolean;
 }
 
 export interface LinkInfo {
@@ -63,7 +67,44 @@ export interface FormControlInfo {
   title: string | null;
 }
 
+/** Counts are collected during parsing; rule evaluation never executes storefront code. */
+export interface HtmlSignals {
+  elementCount: number;
+  titleCount: number;
+  descriptionCount: number;
+  canonicalTargets: string[];
+  invalidJsonLd: number;
+  jsonLdCount: number;
+  duplicateIds: number;
+  ariaReferences: number;
+  brokenAriaReferences: number;
+  ariaStates: number;
+  invalidAriaStates: number;
+  anchors: number;
+  unnamedLinks: number;
+  buttons: number;
+  unnamedButtons: number;
+  frames: number;
+  untitledFrames: number;
+  tables: number;
+  tablesWithoutHeaders: number;
+  fontPreloads: number;
+  badFontPreloads: number;
+  brokenFragments: number;
+  fragments: number;
+  mainDigest?: string;
+  mainHeading?: string;
+  collectionDescription: boolean;
+  breadcrumbs: boolean;
+  search: boolean;
+  cart: boolean;
+  contact: boolean;
+  variantControls: number;
+  missingVariantIds: number;
+}
+
 export interface ParsedPage {
+  signals?: HtmlSignals;
   url: string;
   finalUrl: string;
   pageType: PageType;
@@ -133,6 +174,7 @@ export interface AxeIncompleteSummary {
 
 export interface PlaywrightPageMetrics {
   url: string;
+  resourceTotals?: import("@shopaudit/shared").BrowserResourceTotals;
   ttfbMs: number | null;
   fcpMs: number | null;
   lcpMs: number | null;

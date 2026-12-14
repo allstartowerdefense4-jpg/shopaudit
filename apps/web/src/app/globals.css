@@ -4,53 +4,174 @@
 
 @layer base {
   :root {
-    --bg-canvas: #f8fafc;
-    --bg-surface: #ffffff;
-    --border-subtle: #e2e8f0;
-    --text-primary: #0f172a;
-    --text-muted: #475569;
+    --bg-canvas: #f6f8f7;
+    --bg-surface: #fff;
+    --border-subtle: #dae3e0;
+    --text-primary: #102624;
+    --text-muted: #495f60;
+    --accent: #006854;
+    --tint: #e1f3eb;
+    --focus: #087b65;
+    --ink: #123a33;
+    color-scheme: light;
   }
-
   .dark {
-    --bg-canvas: #090d16;
-    --bg-surface: #111827;
-    --border-subtle: #1e293b;
-    --text-primary: #f8fafc;
-    --text-muted: #94a3b8;
+    --bg-canvas: #0a1518;
+    --bg-surface: #112226;
+    --border-subtle: #294045;
+    --text-primary: #f2f8f6;
+    --text-muted: #acc4c3;
+    --accent: #74e8bd;
+    --tint: #143932;
+    --focus: #90fbd2;
+    --ink: #d9f7ed;
+    color-scheme: dark;
   }
-
   html {
+    scroll-padding-top: 5.5rem;
     scroll-behavior: smooth;
   }
-
   body {
-    background-color: var(--bg-canvas);
+    background: var(--bg-canvas);
     color: var(--text-primary);
-    font-family:
-      ui-sans-serif,
-      system-ui,
-      -apple-system,
-      BlinkMacSystemFont,
-      "Segoe UI",
-      Roboto,
-      "Helvetica Neue",
-      Arial,
-      sans-serif;
+    font-family: Inter, "Aptos", "Segoe UI", system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
     -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    letter-spacing: -0.027em;
+  }
+  button:enabled,
+  summary,
+  select:enabled {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+  select {
+    max-width: 100%;
+  }
+  input {
+    accent-color: var(--accent);
+  }
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
   }
 }
 
+@layer components {
+  .frame {
+    @apply mx-auto w-full max-w-[1192px] px-4 sm:px-7;
+  }
+  .panel {
+    @apply min-w-0 rounded-2xl border;
+    border-color: var(--border-subtle);
+    background: var(--bg-surface);
+    box-shadow: 0 2px 3px rgb(6 48 41 / 0.028);
+  }
+  .muted {
+    color: var(--text-muted);
+  }
+  .accent {
+    color: var(--accent);
+  }
+  .eyebrow {
+    @apply flex items-center gap-2 font-mono text-xs font-medium uppercase tracking-[0.12em];
+    color: var(--accent);
+  }
+  .btn,
+  .primary,
+  .quiet {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold transition-colors;
+    white-space: normal;
+  }
+  .btn {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+  }
+  .quiet {
+    color: var(--text-muted);
+  }
+  .btn:hover:enabled,
+  a.btn:hover,
+  .quiet:hover:enabled,
+  a.quiet:hover,
+  .quiet[aria-pressed="true"] {
+    background: var(--tint);
+    color: var(--accent);
+  }
+  .primary {
+    background: #006854;
+    color: white;
+    padding-inline: 1.25rem;
+  }
+  .primary:hover:enabled,
+  a.primary:hover {
+    background: #004e41;
+  }
+  .field {
+    @apply min-h-10 min-w-0 rounded-xl border px-3 py-2 text-sm;
+    border-color: var(--border-subtle);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+  }
+  .field::placeholder {
+    color: var(--text-muted);
+  }
+  .hero {
+    background: radial-gradient(ellipse at 78% 38%, var(--tint), transparent 58%);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .preview-grid {
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--accent) 23%, transparent) 1px,
+      transparent 1.2px
+    );
+    background-size: 16px 16px;
+    mask-image: radial-gradient(ellipse at center, black 60%, transparent 87%);
+  }
+  .preview-card {
+    box-shadow:
+      0 26px 54px -24px rgb(14 62 53 / 0.26),
+      0 3px 6px rgb(6 48 41 / 0.045);
+  }
+  .rule {
+    @apply border-t;
+    border-color: var(--border-subtle);
+  }
+  .choice[aria-pressed="true"] {
+    color: var(--bg-surface);
+    background: var(--ink);
+  }
+  .animate-fade-slide {
+    animation: fadeSlideUp 0.24s ease-out both;
+  }
+}
 @keyframes fadeSlideUp {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
   }
 }
-
-.animate-fade-slide {
-  animation: fadeSlideUp 0.25s ease-out both;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::after,
+  *::before {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
