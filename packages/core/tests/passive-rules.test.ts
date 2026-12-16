@@ -1,4 +1,5 @@
 import { expect, it, describe } from "vitest";
+import { calculateScoreBreakdown } from "@shopaudit/shared";
 import {
   parseHtmlPage,
   runAllRules,
@@ -385,6 +386,130 @@ describe("Catalog, product data and shopping paths", () => {
     ];
     const results = await runAllRules(sample(pages));
     expect(results.find((r) => r.id === "shopify-policy-links")?.failedCount).toBe(4);
+  });
+});
+
+describe("Policy discovery and HTTP evidence", () => {
+  const rule = ALL_AUDIT_RULES.find((r) => r.id === "shopify-policy-links")!;
+  const shipping = "/policies/shipping-policy";
+  const other = [
+    "/policies/privacy-policy",
+    "/fr/policies/refund-policy",
+    "/en-ca/policies/terms-of-service",
+  ];
+  const footer = other.map((path) => '<a href="' + path + '">Lire</a>').join("");
+  async function check(anchors: string, observations: Array<[string, number | null]> = []) {
+    const page = parse("<footer>" + footer + anchors + "</footer>");
+    const [result] = await runAllRules(
+      sample([page, ...other.map((path) => parse("Policy", path))], {
+        internalLinkChecks: observations.map(([path, status]) => ({
+          url: new URL(path, page.finalUrl).href,
+          sourcePageUrl: page.finalUrl,
+          status,
+        })),
+      }),
+      [rule],
+    );
+    return result;
+  }
+  it("does not treat shipping protection, even a labeled product, as a policy", async () => {
+    const result = await check(
+      '<a href="/products/shipping-protection">Shipping Protection</a>' +
+        '<a href="/fr/products/offer">Shipping Policy</a>' +
+        '<a href="/collections/shipping">Free shipping</a>' +
+        '<a href="https://elsewhere.example/policies/shipping-policy">Shipping Policy</a>',
+      [
+        ["/products/shipping-protection", 200],
+        ["/fr/products/offer", 200],
+      ],
+    );
+    expect(result).toMatchObject({
+      status: "fail",
+      passedCount: 3,
+      failedCount: 1,
+      checkedCount: 4,
+      passRatio: 0.75,
+    });
+    expect(result.evidence[0].detail).toMatch(/No recognizable Shipping/);
+  });
+  it("recognizes localized canonical paths and explicit custom labels, excluding tracking and fragments", async () => {
+    const result = await check(
+      '<a href="/fr/pages/livraison?utm_source=demo#zones">Shipping Policy</a>',
+      [["/fr/pages/livraison", 200]],
+    );
+    expect(result).toMatchObject({
+      status: "pass",
+      checkedCount: 4,
+      passedCount: 4,
+      failedCount: 0,
+      evidence: [],
+    });
+  });
+  it.each([404, 410])(
+    "rejects HTTP %i without double counting repeated anchors",
+    async (status) => {
+      const result = await check(('<a href="' + shipping + '">Shipping</a>').repeat(2), [
+        [shipping, status],
+      ]);
+      expect(result).toMatchObject({
+        status: "fail",
+        checkedCount: 4,
+        passedCount: 3,
+        failedCount: 1,
+        passRatio: 0.75,
+      });
+      expect(result.evidence).toEqual([
+        {
+          url: "https://shop.example" + shipping,
+          detail: expect.stringContaining("HTTP " + status),
+        },
+      ]);
+      expect(calculateScoreBreakdown([result]).overall).toBe(75);
+    },
+  );
+  it("accepts a measured working alternative to a stale link", async () => {
+    const result = await check(
+      '<a href="' + shipping + '">Shipping</a><a href="/pages/delivery">Shipping Policy</a>',
+      [
+        [shipping, 404],
+        ["/pages/delivery", 200],
+      ],
+    );
+    expect(result).toMatchObject({ status: "pass", passedCount: 4, checkedCount: 4 });
+  });
+  it.each([undefined, null, 403, 429, 503])(
+    "does not reward or punish a link with inconclusive evidence (%s)",
+    async (status) => {
+      const result = await check(
+        '<a href="' + shipping + '">Shipping</a>',
+        status === undefined ? [] : [[shipping, status]],
+      );
+      expect(result).toMatchObject({
+        status: "unknown",
+        checkedCount: 3,
+        passedCount: 3,
+        failedCount: 0,
+        manualReviewRequired: true,
+      });
+      expect(result.evidence[0].detail).toContain("not verified");
+      expect(result.passRatio).toBeUndefined();
+      expect(calculateScoreBreakdown([result])).toMatchObject({
+        overall: null,
+        coveragePercent: 0,
+      });
+    },
+  );
+  it("keeps real failures visible while excluding unverified links from partial credit", async () => {
+    const [result] = await runAllRules(sample([parse(footer), parse("Policy", other[0])]), [rule]);
+    expect(result).toMatchObject({
+      status: "fail",
+      passedCount: 1,
+      failedCount: 1,
+      checkedCount: 2,
+      passRatio: 0.5,
+      manualReviewRequired: true,
+    });
+    expect(result.summary).toContain("2 not verified");
   });
 });
 

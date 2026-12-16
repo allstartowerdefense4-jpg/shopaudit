@@ -1,6 +1,6 @@
 # ShopAudit project status
 
-Updated 2026-12-14. The existing release remains on `main`; the platform candidate is on `feature/shopaudit-platform-upgrade`. See [development plan](DEVELOPMENT_PLAN.md), [release checklist](docs/RELEASE_CHECKLIST.md), and [run instructions](README.md).
+Updated 2026-12-16. The existing release remains on `main`; the platform candidate is on `feature/shopaudit-platform-upgrade`. See [development plan](DEVELOPMENT_PLAN.md), [release checklist](docs/RELEASE_CHECKLIST.md), and [run instructions](README.md).
 
 ## What works in the candidate
 
@@ -9,6 +9,12 @@ Updated 2026-12-14. The existing release remains on `main`; the platform candida
 - **Dashboard:** new desktop/mobile landing and dashboard, examples, live progress and cancel/retry, merchant/developer guidance, sortable inventory, previews, task completion, comparisons, and importable local history.
 - **Reports and CI:** branded PDF, JSON, CSV, Markdown and offline HTML; CLI flags/config/list-rules; reusable action with artifacts, comparison and a severity gate.
 - **Maintainer setup:** frozen installs, Playwright end-to-end checks, a documentation link check, a Linux Docker CI smoke job and a manual source/package preparation workflow without publishing.
+
+## December 16 update
+
+- Policy checks now separate reachable destinations, observed 404/410 responses, and links the crawl did not verify. Product links no longer satisfy policy checks. The crawler reuses sampled responses without extra requests.
+- The README now shows how to start the candidate branch and test the exact public URL buyers receive.
+- 156 unit/integration tests passed on Windows, including 12 new regression cases. Re-audit before comparing old and new policy findings: an earlier pass may have meant a link was merely present.
 
 ## Verified
 

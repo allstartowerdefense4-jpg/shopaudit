@@ -96,6 +96,52 @@ describe("controlled storefront integrations", () => {
     expect(vi.mocked(safeFetch).mock.calls.some(([url]) => url.endsWith("/outside"))).toBe(false);
   });
 
+  it("retains linked GET failures without probing them again or inventing links for guessed URLs", async () => {
+    const refund = "/fr/policies/refund-policy";
+    const footer =
+      '<a href="' +
+      refund +
+      '?utm_medium=test#section">Retours</a>' +
+      '<a href="' +
+      refund +
+      '">Refund</a>' +
+      '<a href="/policies/privacy-policy">Privacy</a>' +
+      '<a href="/policies/terms-of-service">Terms</a>';
+    vi.mocked(safeFetch).mockImplementation(async (url) => {
+      const path = new URL(url).pathname;
+      if (path === "/") return response(url, html("Local storefront", footer));
+      if (path === refund) return response(url, "Gone", 410, "text/plain");
+      if (path === "/policies/terms-of-service" || path === "/policies/privacy-policy")
+        return response(url, html("Local policy", "Policy text"));
+      return response(url, "", 404);
+    });
+    const report = await runStoreAudit(base, {
+      useBrowser: false,
+      pageSpeedApiKey: "",
+      categories: ["shopify"],
+      maxPages: 6,
+    });
+    const result = report.rules.find((r) => r.id === "shopify-policy-links")!;
+    expect(result).toMatchObject({
+      status: "fail",
+      checkedCount: 4,
+      passedCount: 2,
+      failedCount: 2,
+    });
+    expect(result.evidence).toContainEqual({
+      url: base + refund,
+      detail: expect.stringContaining("HTTP 410"),
+    });
+    expect(report.inventory?.brokenLinks).toEqual([
+      { url: base + refund, sourceUrl: base + "/", status: 410 },
+    ]);
+    const calls = vi
+      .mocked(safeFetch)
+      .mock.calls.filter(([url]) => new URL(url).pathname === refund);
+    expect(calls).toHaveLength(1);
+    expect(calls[0][1]?.method ?? "GET").toBe("GET");
+  });
+
   it("rejects duplicate custom IDs before crawling", async () => {
     await expect(runStoreAudit(base, { customRules: [ALL_AUDIT_RULES[0]!] })).rejects.toThrow(
       /duplicate/,

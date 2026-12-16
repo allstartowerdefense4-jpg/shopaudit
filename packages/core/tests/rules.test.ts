@@ -68,6 +68,11 @@ function buildContext(overrides: Partial<AuditContext> = {}): AuditContext {
     },
     pages: [homePage],
     internalLinkChecks: [
+      ...homePage.links.map((link) => ({
+        url: link.resolvedUrl,
+        sourcePageUrl: homePage.finalUrl,
+        status: 200,
+      })),
       {
         url: "https://acme-goods.com/pages/about",
         sourcePageUrl: "https://acme-goods.com/",

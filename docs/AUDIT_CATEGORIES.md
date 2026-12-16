@@ -21,7 +21,7 @@ Pick a finding, open the reported page, and compare the evidence with what a sho
 **Question:** do the public product and collection pages provide coherent information?
 
 - Look for product names, gallery markup and text alternatives, product or group JSON-LD, offers, availability, prices, currencies, and variant-form hints. Compare available markup with the selected market. A variant ID in a form doesn't prove that an order would ship the right color.
-- Review collection introductions, navigation, support and policy links, language targeting, and responsive image hints. A policy link isn't an assessment of the policy's wording.
+- Review collection introductions, navigation, support and policy links, language targeting, and responsive image hints. The policy check distinguishes a working destination, a confirmed broken link, and a link that wasn't verified in the sample. It does not assess the policy's wording or legal compliance.
 - Treat platform detection as evidence, not identity verification. A headless shop may omit familiar Shopify signals. If no relevant product page was sampled, investigate coverage rather than interpreting an empty product list as a pass.
 
 **Example:** if displayed and structured product names disagree, inspect the product record, product template, and app-generated structured data. Make one test-copy change at a time. Verify the selected variant and compare the source again before publishing a theme change.

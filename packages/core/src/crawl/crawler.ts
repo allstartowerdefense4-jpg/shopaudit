@@ -2,6 +2,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import type { AuditOptions } from "@shopaudit/shared";
 import { normalizeTargetUrl } from "@shopaudit/shared";
 import { safeFetch, type SafeFetchOptions } from "../network/ssrf.js";
+import { stripHashAndTracking } from "./linkUrl.js";
 import { parseHtmlPage, classifyPageType } from "./parser.js";
 import { parseRobotsTxt, type RobotsPolicy } from "./robots.js";
 import { fetchSitemapUrls, type SitemapResult } from "./sitemap.js";
@@ -20,17 +21,6 @@ export interface CrawlOutput {
   blockedOrSkippedUrls: Array<{ url: string; reason: string }>;
   durationMs: number;
   pageLimit: number;
-}
-
-function stripHashAndTracking(rawUrl: string): string {
-  const u = new URL(rawUrl);
-  u.hash = "";
-  for (const key of Array.from(u.searchParams.keys())) {
-    if (key.startsWith("utm_") || key === "fbclid" || key === "gclid" || key === "oseid") {
-      u.searchParams.delete(key);
-    }
-  }
-  return u.toString();
 }
 
 function isSkippableStorePath(urlStr: string): boolean {
@@ -357,6 +347,7 @@ export async function crawlStorefront(
   }
 
   // 5. Crawl selected pages with bounded concurrency and gentle spacing
+  const sampledStatus = new Map<string, number>();
   let crawledCount = 1;
   const sampled = await mapWithConcurrency(selectedQueue, maxConcurrency, async (target) => {
     signal?.throwIfAborted();
@@ -368,6 +359,7 @@ export async function crawlStorefront(
         userAgent: options.userAgent,
         requiredOrigin: finalOrigin,
       });
+      sampledStatus.set(target, res.status);
       const contentType = res.headers["content-type"] ?? "";
       if (!contentType.includes("text/html") && !contentType.includes("application/xhtml")) {
         blockedOrSkippedUrls.push({ url: target, reason: `Non-HTML content-type: ${contentType}` });
@@ -407,13 +399,20 @@ export async function crawlStorefront(
     stage: "assets",
     message: "Checking a bounded sample of internal links and image resources",
   });
-  // 6. Bounded broken internal link check (up to 25 distinct internal links)
+  // 6. Reuse bounded GETs only for actual links, not guesses or sitemap-only URLs.
+  // Probe at most 25 additional distinct links. A failed GET is still visited.
+  const sampledLinks = new Map<string, InternalLinkCheck>();
   const linkTargets = new Map<string, string>();
   for (const page of pages) {
     for (const link of page.links) {
       if (!link.isInternal) continue;
       const clean = stripHashAndTracking(link.resolvedUrl);
-      if (visited.has(clean)) continue;
+      if (visited.has(clean)) {
+        const status = sampledStatus.get(clean);
+        if (status !== undefined && !sampledLinks.has(clean))
+          sampledLinks.set(clean, { url: clean, sourcePageUrl: page.finalUrl, status });
+        continue;
+      }
       try {
         const p = new URL(clean);
         if (respectRobotsTxt && !robots.allowsPath(`${p.pathname}${p.search}`)) continue;
@@ -509,7 +508,7 @@ export async function crawlStorefront(
     robotsAllowsHome: true,
     sitemap,
     pages,
-    internalLinkChecks,
+    internalLinkChecks: [...sampledLinks.values(), ...internalLinkChecks],
     imageAssetChecks,
     blockedOrSkippedUrls,
     durationMs: Date.now() - started,

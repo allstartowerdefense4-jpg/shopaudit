@@ -2,6 +2,7 @@ import type { EvidenceItem } from "@shopaudit/shared";
 import type { AuditRule } from "./types.js";
 
 import { pageRule, UNMEASURED } from "./pageRule.js";
+import { evaluatePolicyLinks } from "./policyLinks.js";
 import { schema } from "./structuredData.js";
 
 export const shopifyRules: AuditRule[] = [
@@ -113,7 +114,10 @@ export const shopifyRules: AuditRule[] = [
     name: "Essential Store Policy Links (Privacy, Refund, Terms, Shipping)",
     category: "shopify",
     description:
-      "Looks for internal links with common English policy names or paths. Does not verify page content, localization or legal compliance.",
+      "Checks recognized policy links against sampled HTTP responses. Reachability does not verify page content or legal compliance.",
+    assessment: "heuristic",
+    manualReviewNote:
+      "Open unverified links and check localized or custom policy pages in the live storefront.",
     severity: "high",
     difficulty: "easy",
     whyItMatters: "Shoppers need to find how delivery, returns and privacy work before buying.",
@@ -128,60 +132,7 @@ export const shopifyRules: AuditRule[] = [
       "Review the footer menu under Content → Menus and check links in a theme preview.",
     ],
     docsUrl: "https://help.shopify.com/en/manual/checkout-settings/refund-privacy-tos",
-    evaluate(ctx) {
-      if (ctx.pages.length === 0) {
-        return {
-          status: "unknown",
-          summary: "No pages crawled.",
-          unknownReason: "Crawl returned zero HTML pages.",
-        };
-      }
-
-      const allUrlsAndLinks = new Set<string>();
-      for (const page of ctx.pages) {
-        for (const link of page.links) {
-          if (link.isInternal) {
-            allUrlsAndLinks.add(
-              `${new URL(link.resolvedUrl).pathname.toLowerCase()} ${link.text.toLowerCase()}`,
-            );
-          }
-        }
-      }
-      const combined = Array.from(allUrlsAndLinks).join("\n");
-
-      const policies: Array<{ key: string; label: string; pattern: RegExp }> = [
-        { key: "privacy", label: "Privacy Policy", pattern: /\bprivacy\b/i },
-        { key: "refund", label: "Refund / Return Policy", pattern: /\b(refunds?|returns?)\b/i },
-        { key: "terms", label: "Terms of Service", pattern: /\b(terms|tos)\b/i },
-        { key: "shipping", label: "Shipping Policy", pattern: /\bshipping\b/i },
-      ];
-
-      const evidence: EvidenceItem[] = [];
-      let foundCount = 0;
-
-      for (const pol of policies) {
-        if (pol.pattern.test(combined)) {
-          foundCount += 1;
-        } else {
-          evidence.push({
-            url: ctx.finalUrl,
-            detail: `No internal link recognized for ${pol.label}.`,
-          });
-        }
-      }
-
-      return {
-        status: evidence.length === 0 ? "pass" : "fail",
-        checkedCount: policies.length,
-        passedCount: foundCount,
-        failedCount: evidence.length,
-        summary:
-          evidence.length === 0
-            ? "All 4 essential store policies (Privacy, Refund/Return, Terms, Shipping) were detected."
-            : `Missing links or pages for ${evidence.length} of 4 recommended store policies.`,
-        evidence,
-      };
-    },
+    evaluate: evaluatePolicyLinks,
   },
   {
     id: "shopify-product-description-quality",

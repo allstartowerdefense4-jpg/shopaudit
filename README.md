@@ -12,7 +12,9 @@ Find storefront problems before you ship a Shopify theme change. ShopAudit sampl
 
 ## Quick start
 
-With **Docker Compose** installed, run these commands in a terminal:
+With **Git** and **Docker Compose** installed, choose one checkout.
+
+**Default version (`main`):**
 
 ```sh
 git clone https://github.com/allstartowerdefense4-jpg/shopaudit.git
@@ -20,9 +22,23 @@ cd shopaudit
 docker compose up --build
 ```
 
-Open [127.0.0.1:3000](http://127.0.0.1:3000) and select **Open example report** to explore illustrative data without contacting a merchant's storefront. Stop with Ctrl+C, then run `docker compose down`. The default image omits Chromium. For browser measurements, use the source setup below.
+**Testing the platform upgrade?** Use this instead. A plain clone checks out `main`, not the candidate shown in the screenshots.
 
-**First live audit:** enter the public homepage of a store you own or have permission to check. Start with **Quick** (up to five pages). Open a failed rule, inspect its URLs, and check the relevant template before editing. After a fix, repeat with the same settings and compare reports. A score by itself doesn't tell you whether the right pages were checked.
+```sh
+git clone --branch feature/shopaudit-platform-upgrade https://github.com/allstartowerdefense4-jpg/shopaudit.git shopaudit-candidate
+cd shopaudit-candidate
+docker compose up --build
+```
+
+Open [127.0.0.1:3000](http://127.0.0.1:3000). Stop with Ctrl+C, then run `docker compose down` before starting the other version on the same port. The Docker image omits Chromium. For browser measurements, use the source setup below.
+
+### Try the candidate before sending traffic
+
+Select **Open example report** to explore sample data without contacting a storefront. For a live audit, use only a public store you own or have permission to check.
+
+1. Paste the exact public storefront URL buyers land on from your bio or DM, not the social network's redirect link. An unlisted product may open by direct link even if a scan starting at the homepage never finds it in links or the sitemap.
+2. In **Audit options**, choose **Quick** (up to five pages). In Docker, turn off **Run Chromium and axe checks**. Select **Run audit**.
+3. Open a finding and check its evidence against the affected page. After a fix, rerun the same URL with the same settings in the same browser. In **Compare**, select the pre-fix audit as your baseline. Confirm the check passed on the affected page; an unmeasured result isn't proof of a fix.
 
 ## Install from source
 
