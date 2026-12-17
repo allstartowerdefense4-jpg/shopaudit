@@ -1,5 +1,6 @@
 import type { ParsedPage } from "../crawl/types.js";
 import { pageRule, UNMEASURED } from "./pageRule.js";
+import { evaluateRequestedVariant } from "./requestedVariant.js";
 import { hasType, objects, schema } from "./structuredData.js";
 
 const shop = {
@@ -59,6 +60,36 @@ function offerCheck(
   const invalid = offers.filter((offer) => !inspect(offer));
   if (invalid.length) return `${invalid.length} of ${offers.length} offer(s): ${message}.`;
 }
+
+const staticVariantIdRule = pageRule({
+  ...shop,
+  id: "shopify-variant-id",
+  name: "Variant IDs in add-to-cart forms",
+  severity: "high",
+  description:
+    "Inspects static /cart/add forms for a variant ID value or populated selector, including controls associated via form ID. On a variant landing URL, compares the requested ID with the initial primary form.",
+  whyItMatters: "A form with no selected variant can prevent a purchase or add the wrong option.",
+  fix: "Connect the variant picker to the form's id field and verify each selection in a theme preview. No submission was performed.",
+  shopify:
+    "Compare the product form against product.selected_or_first_available_variant.id; verify JavaScript updates.",
+  docsUrl: "https://shopify.dev/docs/storefronts/themes/product-merchandising/variants",
+  selector: 'form[action*="/cart/add"]',
+  check: ({ pageType, signals: s }) =>
+    pageType !== "product"
+      ? null
+      : !s
+        ? UNMEASURED
+        : !s.variantControls
+          ? null
+          : s.missingVariantIds
+            ? `${s.missingVariantIds} add-to-cart form(s) have no populated static variant ID. Verify after page load.`
+            : undefined,
+});
+const variantIdRule = {
+  ...staticVariantIdRule,
+  evaluate: (ctx: Parameters<typeof staticVariantIdRule.evaluate>[0]) =>
+    evaluateRequestedVariant(ctx) ?? staticVariantIdRule.evaluate(ctx),
+};
 
 export const catalogRules = [
   pageRule({
@@ -210,30 +241,7 @@ export const catalogRules = [
         return `${bad.length} individual offer(s) have missing or unrecognized availability.`;
     },
   }),
-  pageRule({
-    ...shop,
-    id: "shopify-variant-id",
-    name: "Variant IDs in add-to-cart forms",
-    severity: "high",
-    description:
-      "Inspects static /cart/add forms for a variant ID value or populated selector, including controls associated via form ID.",
-    whyItMatters: "A form with no selected variant can prevent a purchase or add the wrong option.",
-    fix: "Connect the variant picker to the form's id field and verify each selection in a theme preview. No submission was performed.",
-    shopify:
-      "Compare the product form against product.selected_or_first_available_variant.id; verify JavaScript updates.",
-    docsUrl: "https://shopify.dev/docs/storefronts/themes/product-merchandising/variants",
-    selector: 'form[action*="/cart/add"]',
-    check: ({ pageType, signals: s }) =>
-      pageType !== "product"
-        ? null
-        : !s
-          ? UNMEASURED
-          : !s.variantControls
-            ? null
-            : s.missingVariantIds
-              ? `${s.missingVariantIds} add-to-cart form(s) have no populated static variant ID. Verify after page load.`
-              : undefined,
-  }),
+  variantIdRule,
   pageRule({
     ...offerMeta,
     id: "shopify-schema-name",

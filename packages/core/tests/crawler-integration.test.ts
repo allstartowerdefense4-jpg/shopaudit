@@ -142,6 +142,41 @@ describe("controlled storefront integrations", () => {
     expect(calls[0][1]?.method ?? "GET").toBe("GET");
   });
 
+  it("checks the exact campaign landing request without submitting a cart form", async () => {
+    const landing = base + "/products/fixture?variant=42&utm_source=fixture";
+    vi.mocked(safeFetch).mockImplementation(async (url) => {
+      if (url === landing)
+        return response(
+          url,
+          html(
+            "Campaign fixture",
+            '<form action="/cart/add"><input type="hidden" name="id" value="43"></form>',
+          ),
+        );
+      return response(url, "", 404);
+    });
+    const report = await runStoreAudit(landing, {
+      useBrowser: false,
+      pageSpeedApiKey: "",
+      categories: ["shopify"],
+      maxPages: 1,
+    });
+    expect(report.targetUrl).toBe(landing);
+    expect(report.rules.find((r) => r.id === "shopify-variant-id")).toMatchObject({
+      status: "fail",
+      checkedCount: 1,
+      evidence: [
+        {
+          url: landing,
+          detail: expect.stringContaining("Requested variant 42; initial form variant 43"),
+        },
+      ],
+    });
+    expect(
+      vi.mocked(safeFetch).mock.calls.some(([url]) => new URL(url).pathname.startsWith("/cart")),
+    ).toBe(false);
+  });
+
   it("rejects duplicate custom IDs before crawling", async () => {
     await expect(runStoreAudit(base, { customRules: [ALL_AUDIT_RULES[0]!] })).rejects.toThrow(
       /duplicate/,
