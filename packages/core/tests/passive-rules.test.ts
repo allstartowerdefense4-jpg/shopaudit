@@ -279,7 +279,7 @@ describe("Catalog, product data and shopping paths", () => {
     [
       "shopify-offer-currency",
       offers({ priceCurrency: "CAD" }),
-      offers({ priceCurrency: "CAD" }, { priceCurrency: "USD" }),
+      offers({ priceCurrency: "CAD" }, { priceCurrency: "$" }),
       productPath,
     ],
     [
@@ -354,6 +354,92 @@ describe("Catalog, product data and shopping paths", () => {
       "/collections/hats",
     ],
   ]);
+  describe("shopify-offer-currency: static evidence, not checkout currency", () => {
+    const probe = async (pages: Page[]) =>
+      (
+        await runAllRules(sample(pages), [
+          ALL_AUDIT_RULES.find((r) => r.id === "shopify-offer-currency")!,
+        ])
+      )[0];
+    it.each([
+      [
+        "distinct markets",
+        offers({ priceCurrency: "CAD", url: "/ca" }, { priceCurrency: "USD", url: "/us" }),
+      ],
+      [
+        "distinct price components",
+        offers({ priceCurrency: "CAD", priceSpecification: { priceCurrency: "USD" } }),
+      ],
+      ["unresolved offer reference", offers({ "@id": "https://catalog.example/offer" })],
+      ["unresolved price reference", offers({ priceSpecification: { "@id": "#unseen" } })],
+      [
+        "conflicting local definitions",
+        ld({
+          "@graph": [
+            { "@type": "Product", offers: { "@id": "#offer" } },
+            { "@type": "Offer", "@id": "#offer", priceCurrency: "CAD" },
+            { "@type": "Offer", "@id": "#offer", priceCurrency: "USD" },
+          ],
+        }),
+      ],
+      ["malformed JSON-LD only", '<script type="application/ld+json">{</script>'],
+    ])("leaves %s unscored for manual review", async (_, html) => {
+      const r = await probe([parse(html, productPath)]);
+      expect(r).toMatchObject({
+        status: "unknown",
+        manualReviewRequired: true,
+        failedCount: 0,
+        checkedCount: 0,
+      });
+      expect(r.passRatio).toBeUndefined();
+      expect(r.evidence[0]?.url).toBe("https://shop.example" + productPath);
+    });
+    it("resolves local offer and price specification references without interpreting adjacent entities", async () => {
+      const html = ld({
+        "@graph": [
+          { "@type": "Product", offers: { "@id": "#offer" } },
+          { "@type": "Offer", "@id": "#offer", priceSpecification: { "@id": "#price" } },
+          { "@type": "UnitPriceSpecification", "@id": "#price", priceCurrency: "USD" },
+          { "@type": "Offer", priceCurrency: "$" },
+        ],
+      });
+      expect(await probe([parse(html, productPath)])).toMatchObject({
+        status: "pass",
+        passedCount: 1,
+      });
+    });
+    it("keeps separate sampled market URLs independent", async () => {
+      expect(
+        await probe([
+          parse(offers({ priceCurrency: "USD" }), "/en-us" + productPath),
+          parse(offers({ priceCurrency: "CAD" }), "/fr-ca" + productPath),
+        ]),
+      ).toMatchObject({ status: "pass", checkedCount: 2, passedCount: 2 });
+    });
+    it("does not hide a known invalid page behind mixed or incomplete evidence", async () => {
+      const r = await probe([
+        parse(offers({ priceCurrency: "CAD" }), productPath),
+        parse(offers({ priceCurrency: "CAD" }, { priceCurrency: "USD" }), productPath + "-mixed"),
+        parse(offers({ "@id": "#unresolved" }, { price: 12 }), productPath + "-missing"),
+      ]);
+      expect(r).toMatchObject({
+        status: "fail",
+        checkedCount: 2,
+        failedCount: 1,
+        passedCount: 1,
+        passRatio: 0.5,
+      });
+      expect(r.evidence.find((e) => e.url.endsWith("-missing"))?.detail).toContain(
+        "no priceCurrency",
+      );
+    });
+    it("does not use a bare dollar sign in visible text as proof about markup or checkout", async () => {
+      expect(await probe([parse("<main>$25</main>", productPath)])).toMatchObject({
+        status: "not_applicable",
+        checkedCount: 0,
+      });
+    });
+  });
   it("validates aggregate ranges without requiring a single stock status", async () => {
     const page = parse(
       offers({ "@type": "AggregateOffer", lowPrice: 35, highPrice: 2 }),

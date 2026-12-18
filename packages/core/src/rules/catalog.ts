@@ -1,5 +1,6 @@
 import type { ParsedPage } from "../crawl/types.js";
 import { pageRule, UNMEASURED } from "./pageRule.js";
+import { evaluateOfferCurrencies } from "./offerCurrency.js";
 import { evaluateRequestedVariant } from "./requestedVariant.js";
 import { hasType, objects, schema } from "./structuredData.js";
 
@@ -187,36 +188,25 @@ export const catalogRules = [
         "missing, invalid or inverted price",
       ),
   }),
-  pageRule({
+  {
     ...offerMeta,
     id: "shopify-offer-currency",
-    name: "Consistent offer currencies",
+    name: "Currency codes in product offer markup",
     description:
-      "Compares three-letter currency codes across offers and price specifications on the same product page, not across markets.",
+      "Checks three-letter uppercase priceCurrency values in sampled product offers. Multiple currencies or unresolved references require manual market review.",
     whyItMatters:
-      "Mixed or missing codes can make search results disagree with the intended market.",
-    fix: "Verify each intended market separately. Use three-letter currency codes in the corresponding offer.",
-    check: (page) => {
-      if (page.pageType !== "product") return null;
-      const { offers } = schema(page);
-      if (!offers.length) return null;
-      const codes = new Set<string>();
-      for (const offer of offers) {
-        const currencies = [
-          offer.priceCurrency,
-          ...objects(offer.priceSpecification).map((p) => p.priceCurrency),
-        ].filter((c) => c !== undefined);
-        if (!currencies.length) return "An offer has no currency code.";
-        for (const value of currencies) {
-          if (typeof value !== "string" || !/^[A-Z]{3}$/.test(value))
-            return "An offer currency is not a three-letter uppercase code.";
-          codes.add(value);
-        }
-      }
-      if (codes.size > 1)
-        return `Found ${codes.size} currencies in the same page's offers; verify intentional multi-market markup.`;
-    },
-  }),
+      "A missing or malformed code in offer markup makes it harder to interpret a catalog price.",
+    recommendation:
+      "Check the intended market's product URL. Offer markup alone does not verify what shoppers see or pay.",
+    fixSteps: [
+      "Check the offer and its price specifications for a three-letter uppercase currency code.",
+      "Confirm the intended market's displayed price separately.",
+    ],
+    shopifyFixSteps: [productTheme],
+    manualReviewNote:
+      "Test each market URL separately; this check does not measure the price label, conversion or checkout.",
+    evaluate: evaluateOfferCurrencies,
+  },
   pageRule({
     ...offerMeta,
     id: "shopify-offer-stock",
