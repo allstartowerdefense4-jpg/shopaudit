@@ -40,6 +40,8 @@ Select **Open example report** to explore sample data without contacting a store
 2. In **Audit options**, choose **Quick** (up to five pages). In Docker, turn off **Run Chromium and axe checks**. Select **Run audit**.
 3. Open a finding and check its evidence against the affected page. After a fix, rerun the same URL with the same settings in the same browser. In **Compare**, select the pre-fix audit as your baseline. Confirm the check passed on the affected page; an unmeasured result isn't proof of a fix.
 
+Before launch, compare the product page and linked shipping policy for the same destination. Check whether an estimate is business or calendar days, whether it includes processing, and whether any free-shipping threshold or regional exception is stated in both places. Verify rates, delivery coverage, and the price buyers will actually pay separately in your store settings or test checkout. A reachable policy link is not proof that these details agree.
+
 ## Install from source
 
 Use Git and a current patch of Node.js 24 with npm. Commands assume the repository root unless noted. If reviewing a feature branch, switch to that branch after cloning. Use the pnpm version pinned in [package.json](package.json); don't substitute `npm install` for the workspace install.

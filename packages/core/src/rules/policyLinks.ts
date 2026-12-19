@@ -74,18 +74,23 @@ export function evaluatePolicyLinks(ctx: AuditContext): RuleEvaluation {
       passed++;
       continue;
     }
-    const broken = links.find((url) => [404, 410].includes(responses.get(url) ?? 0));
+    const isBroken = (url: string) => [404, 410].includes(responses.get(url) ?? 0);
+    const broken = links.find(isBroken);
+    const unverified = links.find((url) => !isBroken(url));
     if (broken) {
-      failed++;
       evidence.push({
         url: broken,
         detail: `${name} link returned HTTP ${responses.get(broken)}.`,
       });
-    } else {
+    }
+    if (unverified) {
       evidence.push({
-        url: links[0],
+        url: unverified,
         detail: `${name} link found, destination not verified. Open it manually.`,
       });
+    } else {
+      // Only count the policy type as broken if every recognized target is gone.
+      failed++;
     }
   }
 

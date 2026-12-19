@@ -1,6 +1,6 @@
 # ShopAudit project status
 
-Updated 2026-12-18. The existing release remains on `main`; the platform candidate is on `feature/shopaudit-platform-upgrade`. See [development plan](DEVELOPMENT_PLAN.md), [release checklist](docs/RELEASE_CHECKLIST.md), and [run instructions](README.md).
+Updated 2026-12-19. The existing release remains on `main`; the platform candidate is on `feature/shopaudit-platform-upgrade`. See [development plan](DEVELOPMENT_PLAN.md), [release checklist](docs/RELEASE_CHECKLIST.md), and [run instructions](README.md).
 
 ## What works in the candidate
 
@@ -9,6 +9,12 @@ Updated 2026-12-18. The existing release remains on `main`; the platform candida
 - **Dashboard:** new desktop/mobile landing and dashboard, examples, live progress and cancel/retry, merchant/developer guidance, sortable inventory, previews, task completion, comparisons, and importable local history.
 - **Reports and CI:** branded PDF, JSON, CSV, Markdown and offline HTML; CLI flags/config/list-rules; reusable action with artifacts, comparison and a severity gate.
 - **Maintainer setup:** frozen installs, Playwright end-to-end checks, a documentation link check, a Linux Docker CI smoke job and a manual source/package preparation workflow without publishing.
+
+## December 19 update
+
+- When a known broken policy link has an unverified alternative, the policy type now calls for manual review instead of failing. The confirmed broken link remains in the report. Missing policy links and policy types whose destinations are all confirmed broken still fail.
+- The quick-start guide now includes a manual product-page versus shipping-policy check for the same market. The audit does not determine checkout rates or delivery coverage.
+- Windows build, lint, typecheck, 182 unit/integration tests and four production browser tests passed.
 
 ## December 18 update
 

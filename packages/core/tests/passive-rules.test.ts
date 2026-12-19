@@ -563,6 +563,56 @@ describe("Policy discovery and HTTP evidence", () => {
     );
     expect(result).toMatchObject({ status: "pass", passedCount: 4, checkedCount: 4 });
   });
+  it.each([
+    [undefined, false],
+    [403, true],
+    [503, false],
+  ] as const)(
+    "keeps a broken link and an inconclusive alternative distinct (%s)",
+    async (status, reverse) => {
+      const alternate = "/pages/delivery";
+      const anchors = [
+        '<a href="' + shipping + '">Shipping</a>',
+        '<a href="' + alternate + '">Shipping Policy</a>',
+      ];
+      const result = await check((reverse ? anchors.reverse() : anchors).join(""), [
+        [shipping, 410],
+        ...(status === undefined ? [] : [[alternate, status] as [string, number]]),
+      ]);
+      expect(result).toMatchObject({
+        status: "unknown",
+        passedCount: 3,
+        failedCount: 0,
+        checkedCount: 3,
+        manualReviewRequired: true,
+      });
+      expect(result.evidence).toEqual(
+        expect.arrayContaining([
+          { url: "https://shop.example" + shipping, detail: expect.stringContaining("HTTP 410") },
+          {
+            url: "https://shop.example" + alternate,
+            detail: expect.stringContaining("not verified"),
+          },
+        ]),
+      );
+      expect(calculateScoreBreakdown([result]).overall).toBeNull();
+    },
+  );
+  it("fails one policy type once when all its distinct destinations are known broken", async () => {
+    const result = await check(
+      '<a href="' + shipping + '">Shipping</a><a href="/pages/delivery">Shipping Policy</a>',
+      [
+        [shipping, 404],
+        ["/pages/delivery", 410],
+      ],
+    );
+    expect(result).toMatchObject({
+      status: "fail",
+      passedCount: 3,
+      failedCount: 1,
+      checkedCount: 4,
+    });
+  });
   it.each([undefined, null, 403, 429, 503])(
     "does not reward or punish a link with inconclusive evidence (%s)",
     async (status) => {

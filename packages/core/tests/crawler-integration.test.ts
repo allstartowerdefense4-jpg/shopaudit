@@ -142,6 +142,51 @@ describe("controlled storefront integrations", () => {
     expect(calls[0][1]?.method ?? "GET").toBe("GET");
   });
 
+  it("reports a dead shipping link without calling its unverified alternative broken", async () => {
+    const stale = "/policies/shipping-policy";
+    const alternate = "/pages/delivery";
+    const healthy = [
+      "/policies/privacy-policy",
+      "/policies/refund-policy",
+      "/policies/terms-of-service",
+    ];
+    const footer = [...healthy, stale, alternate]
+      .map(
+        (path) =>
+          '<a href="' + path + '">' + (path === alternate ? "Shipping Policy" : "Read") + "</a>",
+      )
+      .join("");
+    vi.mocked(safeFetch).mockImplementation(async (url) => {
+      const path = new URL(url).pathname;
+      if (path === "/") return response(url, html("Example shop", footer));
+      if (healthy.includes(path)) return response(url, html("Sample policy", "Policy text"));
+      if (path === alternate) return response(url, "Unavailable", 503, "text/plain");
+      return response(url, "", 404);
+    });
+    const report = await runStoreAudit(base, {
+      useBrowser: false,
+      pageSpeedApiKey: "",
+      categories: ["shopify"],
+      maxPages: 6,
+    });
+    const result = report.rules.find((r) => r.id === "shopify-policy-links")!;
+    expect(result).toMatchObject({
+      status: "unknown",
+      passedCount: 3,
+      failedCount: 0,
+      checkedCount: 3,
+      manualReviewRequired: true,
+    });
+    expect(result.evidence).toContainEqual({
+      url: base + alternate,
+      detail: expect.stringContaining("not verified"),
+    });
+    expect(report.inventory?.brokenLinks).toContainEqual({
+      url: base + stale,
+      sourceUrl: base + "/",
+      status: 404,
+    });
+  });
   it("checks the exact campaign landing request without submitting a cart form", async () => {
     const landing = base + "/products/fixture?variant=42&utm_source=fixture";
     vi.mocked(safeFetch).mockImplementation(async (url) => {
