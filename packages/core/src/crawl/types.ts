@@ -140,6 +140,8 @@ export interface ParsedPage {
 
 export interface InternalLinkCheck {
   url: string;
+  /** Final URL of the observed HTTP response, when available. */
+  finalUrl?: string;
   sourcePageUrl: string;
   status: number | null;
   error?: string;

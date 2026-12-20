@@ -187,6 +187,56 @@ describe("controlled storefront integrations", () => {
       status: 404,
     });
   });
+  it.each([
+    { maxPages: 1, method: "HEAD" },
+    { maxPages: 5, method: "GET" },
+  ])(
+    "does not verify a shipping policy redirected to the homepage via $method",
+    async ({ maxPages, method }) => {
+      const shipping = "/policies/shipping-policy";
+      const paths = [
+        shipping,
+        "/policies/privacy-policy",
+        "/policies/refund-policy",
+        "/policies/terms-of-service",
+      ];
+      const home = html(
+        "Fixture shop",
+        paths.map((path) => '<a href="' + path + '">Read</a>').join(""),
+      );
+      vi.mocked(safeFetch).mockImplementation(async (url) => {
+        const path = new URL(url).pathname;
+        if (path === "/") return response(url, home);
+        if (path === shipping)
+          return { ...response(url, home), finalUrl: base + "/", redirected: true };
+        if (paths.includes(path)) return response(url, html("Fixture policy", "Policy"));
+        return response(url, "", 404);
+      });
+      const report = await runStoreAudit(base, {
+        useBrowser: false,
+        pageSpeedApiKey: "",
+        categories: ["shopify"],
+        maxPages,
+      });
+      const result = report.rules.find((r) => r.id === "shopify-policy-links")!;
+      expect(result).toMatchObject({
+        status: "unknown",
+        checkedCount: 3,
+        passedCount: 3,
+        failedCount: 0,
+        manualReviewRequired: true,
+      });
+      expect(result.evidence).toContainEqual({
+        url: base + shipping,
+        detail: expect.stringMatching(/redirect/i),
+      });
+      expect(report.inventory?.brokenLinks).toHaveLength(0);
+      const requests = vi.mocked(safeFetch).mock.calls.filter(([url]) => url === base + shipping);
+      expect(requests).toHaveLength(1);
+      expect(requests[0][1]?.method ?? "GET").toBe(method);
+    },
+  );
+
   it("checks the exact campaign landing request without submitting a cart form", async () => {
     const landing = base + "/products/fixture?variant=42&utm_source=fixture";
     vi.mocked(safeFetch).mockImplementation(async (url) => {

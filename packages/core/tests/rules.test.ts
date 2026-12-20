@@ -70,6 +70,7 @@ function buildContext(overrides: Partial<AuditContext> = {}): AuditContext {
     internalLinkChecks: [
       ...homePage.links.map((link) => ({
         url: link.resolvedUrl,
+        finalUrl: link.resolvedUrl,
         sourcePageUrl: homePage.finalUrl,
         status: 200,
       })),

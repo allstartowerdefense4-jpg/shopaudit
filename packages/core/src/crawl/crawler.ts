@@ -347,7 +347,7 @@ export async function crawlStorefront(
   }
 
   // 5. Crawl selected pages with bounded concurrency and gentle spacing
-  const sampledStatus = new Map<string, number>();
+  const sampledResponses = new Map<string, Pick<InternalLinkCheck, "status" | "finalUrl">>();
   let crawledCount = 1;
   const sampled = await mapWithConcurrency(selectedQueue, maxConcurrency, async (target) => {
     signal?.throwIfAborted();
@@ -359,7 +359,7 @@ export async function crawlStorefront(
         userAgent: options.userAgent,
         requiredOrigin: finalOrigin,
       });
-      sampledStatus.set(target, res.status);
+      sampledResponses.set(target, { status: res.status, finalUrl: res.finalUrl });
       const contentType = res.headers["content-type"] ?? "";
       if (!contentType.includes("text/html") && !contentType.includes("application/xhtml")) {
         blockedOrSkippedUrls.push({ url: target, reason: `Non-HTML content-type: ${contentType}` });
@@ -408,9 +408,9 @@ export async function crawlStorefront(
       if (!link.isInternal) continue;
       const clean = stripHashAndTracking(link.resolvedUrl);
       if (visited.has(clean)) {
-        const status = sampledStatus.get(clean);
-        if (status !== undefined && !sampledLinks.has(clean))
-          sampledLinks.set(clean, { url: clean, sourcePageUrl: page.finalUrl, status });
+        const observed = sampledResponses.get(clean);
+        if (observed && !sampledLinks.has(clean))
+          sampledLinks.set(clean, { url: clean, sourcePageUrl: page.finalUrl, ...observed });
         continue;
       }
       try {
@@ -443,7 +443,7 @@ export async function crawlStorefront(
             maxBytes: 64_000,
           });
         }
-        return { url, sourcePageUrl, status: res.status };
+        return { url, sourcePageUrl, status: res.status, finalUrl: res.finalUrl };
       } catch (err) {
         signal?.throwIfAborted();
         return {

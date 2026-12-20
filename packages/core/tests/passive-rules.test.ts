@@ -484,12 +484,16 @@ describe("Policy discovery and HTTP evidence", () => {
     "/en-ca/policies/terms-of-service",
   ];
   const footer = other.map((path) => '<a href="' + path + '">Lire</a>').join("");
-  async function check(anchors: string, observations: Array<[string, number | null]> = []) {
+  async function check(
+    anchors: string,
+    observations: Array<[string, number | null, (string | null)?]> = [],
+  ) {
     const page = parse("<footer>" + footer + anchors + "</footer>");
     const [result] = await runAllRules(
       sample([page, ...other.map((path) => parse("Policy", path))], {
-        internalLinkChecks: observations.map(([path, status]) => ({
+        internalLinkChecks: observations.map(([path, status, final = path]) => ({
           url: new URL(path, page.finalUrl).href,
+          finalUrl: final === null ? undefined : new URL(final, page.finalUrl).href,
           sourcePageUrl: page.finalUrl,
           status,
         })),
@@ -553,6 +557,41 @@ describe("Policy discovery and HTTP evidence", () => {
       expect(calculateScoreBreakdown([result]).overall).toBe(75);
     },
   );
+  it.each([
+    ["/", "unknown"],
+    ["/fr", "unknown"],
+    ["/products/free-shipping", "unknown"],
+    ["/policies/refund-policy", "unknown"],
+    ["/pages/mystery", "unknown"],
+    ["https://outside.example/policies/shipping-policy", "unknown"],
+    [null, "unknown"],
+    ["/fr-ca/policies/shipping-policy", "pass"],
+  ] as const)(
+    "requires destination evidence for a shipping link ending at %s",
+    async (final, status) => {
+      const result = await check('<a href="' + shipping + '">Shipping</a>', [
+        [shipping, 200, final],
+      ]);
+      expect(result).toMatchObject({
+        status,
+        passedCount: status === "pass" ? 4 : 3,
+        checkedCount: status === "pass" ? 4 : 3,
+        failedCount: 0,
+        manualReviewRequired: status !== "pass",
+      });
+      if (status === "unknown") expect(calculateScoreBreakdown([result]).overall).toBeNull();
+    },
+  );
+
+  it("accepts a redirect to a separately recognized, custom-labeled destination", async () => {
+    const custom = "/fr/pages/livraison";
+    const result = await check(
+      '<a href="' + shipping + '">Shipping</a><a href="' + custom + '">Shipping Policy</a>',
+      [[shipping, 200, custom]],
+    );
+    expect(result).toMatchObject({ status: "pass", passedCount: 4 });
+  });
+
   it("accepts a measured working alternative to a stale link", async () => {
     const result = await check(
       '<a href="' + shipping + '">Shipping</a><a href="/pages/delivery">Shipping Policy</a>',
