@@ -3,6 +3,7 @@ import type { AuditRule } from "./types.js";
 
 import { pageRule, UNMEASURED } from "./pageRule.js";
 import { evaluatePolicyLinks } from "./policyLinks.js";
+import { evaluateProductDescriptions } from "./productDescriptions.js";
 import { schema } from "./structuredData.js";
 
 export const shopifyRules: AuditRule[] = [
@@ -138,8 +139,9 @@ export const shopifyRules: AuditRule[] = [
     id: "shopify-product-description-quality",
     name: "Product Description Depth & Duplicate Copy Detection",
     category: "shopify",
+    assessment: "heuristic",
     description:
-      "Checks sampled product pages for thin descriptions (<40 words) and duplicate descriptions reused verbatim across products.",
+      "Checks product copy identified in sampled storefront HTML for thin descriptions (<40 words) and duplicate copy across distinct products.",
     severity: "medium",
     difficulty: "moderate",
     whyItMatters:
@@ -155,58 +157,7 @@ export const shopifyRules: AuditRule[] = [
       "Use Shopify metafields for structured specs (dimensions, fabric care) rendered consistently by your theme.",
     ],
     docsUrl: "https://help.shopify.com/en/manual/products/details",
-    evaluate(ctx) {
-      const productPages = ctx.pages.filter((p) => p.pageType === "product");
-      if (productPages.length === 0) {
-        return {
-          status: ctx.pages.length ? "not_applicable" : "unknown",
-          summary: "No product pages were sampled.",
-          unknownReason: "Storefront crawl did not include any /products/* URLs.",
-        };
-      }
-
-      const evidence: EvidenceItem[] = [];
-      const textMap = new Map<string, string[]>();
-      for (const page of productPages) {
-        const words = page.productDescriptionWordCount ?? 0;
-        const text = (page.productDescriptionText ?? "").toLowerCase();
-        if (text.length > 20) {
-          textMap.set(text, [...(textMap.get(text) ?? []), page.finalUrl]);
-        }
-
-        if (words < 40) {
-          evidence.push({
-            url: page.finalUrl,
-            detail: `Product description is thin (${words} words detected; >= 40 words recommended).`,
-            value: words,
-          });
-        }
-      }
-
-      for (const [, urls] of textMap.entries()) {
-        if (urls.length > 1) {
-          for (const url of urls) {
-            evidence.push({
-              url,
-              detail: `Identical product description detected across ${urls.length} product pages.`,
-            });
-          }
-        }
-      }
-
-      const passed = productPages.length - new Set(evidence.map((item) => item.url)).size;
-      return {
-        status: evidence.length === 0 ? "pass" : "fail",
-        checkedCount: productPages.length,
-        passedCount: passed,
-        failedCount: productPages.length - passed,
-        summary:
-          evidence.length === 0
-            ? `All ${productPages.length} sampled product page(s) have unique, substantive descriptions.`
-            : `Found ${evidence.length} product description quality/duplication issue(s).`,
-        evidence,
-      };
-    },
+    evaluate: evaluateProductDescriptions,
   },
   {
     id: "shopify-image-cdn-dimensions",

@@ -1,6 +1,6 @@
 # ShopAudit project status
 
-Updated 2026-12-20. The existing release remains on `main`; the platform candidate is on `feature/shopaudit-platform-upgrade`. See [development plan](DEVELOPMENT_PLAN.md), [release checklist](docs/RELEASE_CHECKLIST.md), and [run instructions](README.md).
+Updated 2026-12-21. The existing release remains on `main`; the platform candidate is on `feature/shopaudit-platform-upgrade`. See [development plan](DEVELOPMENT_PLAN.md), [release checklist](docs/RELEASE_CHECKLIST.md), and [run instructions](README.md).
 
 ## What works in the candidate
 
@@ -9,6 +9,12 @@ Updated 2026-12-20. The existing release remains on `main`; the platform candida
 - **Dashboard:** new desktop/mobile landing and dashboard, examples, live progress and cancel/retry, merchant/developer guidance, sortable inventory, previews, task completion, comparisons, and importable local history.
 - **Reports and CI:** branded PDF, JSON, CSV, Markdown and offline HTML; CLI flags/config/list-rules; reusable action with artifacts, comparison and a severity gate.
 - **Maintainer setup:** frozen installs, Playwright end-to-end checks, a documentation link check, a Linux Docker CI smoke job and a manual source/package preparation workflow without publishing.
+
+## December 21 update
+
+- The product-description check now uses copy identifiable in the sampled storefront HTML, not JSON-LD alone. Missing or conflicting measurements call for manual review; the audit does not certify what a browser renders or whether copy came from a supplier.
+- Variant URLs, tracking parameters, and collection aliases no longer make one product look like multiple products with duplicate copy. Distinct products with identical measured copy in the same locale still produce a finding.
+- Windows build, lint, typecheck, formatting, documentation links, 204 unit/integration tests and four browser checks in both development and production passed.
 
 ## December 20 update
 

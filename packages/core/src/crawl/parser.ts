@@ -519,17 +519,8 @@ export function parseHtmlPage(response: SafeFetchResponse): ParsedPage {
         descText = match;
       }
     }
-    if (!descText) {
-      // Fallback: check JSON-LD Product.description
-      for (const obj of jsonLdObjects) {
-        const desc = extractJsonLdProductDescription(obj);
-        if (desc && desc.length > descText.length) {
-          descText = desc;
-        }
-      }
-    }
     productDescriptionText = descText || null;
-    productDescriptionWordCount = descText ? countWords(descText) : 0;
+    productDescriptionWordCount = descText ? countWords(descText) : null;
   }
 
   return {
@@ -574,22 +565,4 @@ function countWords(text: string): number {
     .split(/\s+/)
     .filter((w) => w.length > 0);
   return words.length;
-}
-
-function extractJsonLdProductDescription(obj: Record<string, unknown>): string | null {
-  const typeVal = obj["@type"];
-  const isProduct =
-    typeVal === "Product" || (Array.isArray(typeVal) && typeVal.includes("Product"));
-  if (isProduct && typeof obj.description === "string") {
-    return obj.description.replace(/\s+/g, " ").trim();
-  }
-  if (Array.isArray(obj["@graph"])) {
-    for (const node of obj["@graph"]) {
-      if (node && typeof node === "object") {
-        const found = extractJsonLdProductDescription(node as Record<string, unknown>);
-        if (found) return found;
-      }
-    }
-  }
-  return null;
 }
