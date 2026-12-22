@@ -42,6 +42,8 @@ Select **Open example report** to explore sample data without contacting a store
 
 Before launch, compare the product page and linked shipping policy for the same destination. Check whether an estimate is business or calendar days, whether it includes processing, and whether any free-shipping threshold or regional exception is stated in both places. Verify rates, delivery coverage, and the price buyers will actually pay separately in your store settings or test checkout. A reachable policy link is not proof that these details agree.
 
+For a sale, check the sale and compare-at price for the same product option and market in your storefront preview. ShopAudit can flag an inverted explicit strikethrough/active price pair within one structured-data offer in the same currency; ambiguous pairs require manual review. A markup pass is not proof of the displayed sale or the amount charged at checkout.
+
 ## Install from source
 
 Use Git and a current patch of Node.js 24 with npm. Commands assume the repository root unless noted. If reviewing a feature branch, switch to that branch after cloning. Use the pnpm version pinned in [package.json](package.json); don't substitute `npm install` for the workspace install.

@@ -1,6 +1,6 @@
 # ShopAudit project status
 
-Updated 2026-12-21. The existing release remains on `main`; the platform candidate is on `feature/shopaudit-platform-upgrade`. See [development plan](DEVELOPMENT_PLAN.md), [release checklist](docs/RELEASE_CHECKLIST.md), and [run instructions](README.md).
+Updated 2026-12-22. The existing release remains on `main`; the platform candidate is on `feature/shopaudit-platform-upgrade`. See [development plan](DEVELOPMENT_PLAN.md), [release checklist](docs/RELEASE_CHECKLIST.md), and [run instructions](README.md).
 
 ## What works in the candidate
 
@@ -9,6 +9,11 @@ Updated 2026-12-21. The existing release remains on `main`; the platform candida
 - **Dashboard:** new desktop/mobile landing and dashboard, examples, live progress and cancel/retry, merchant/developer guidance, sortable inventory, previews, task completion, comparisons, and importable local history.
 - **Reports and CI:** branded PDF, JSON, CSV, Markdown and offline HTML; CLI flags/config/list-rules; reusable action with artifacts, comparison and a severity gate.
 - **Maintainer setup:** frozen installs, Playwright end-to-end checks, a documentation link check, a Linux Docker CI smoke job and a manual source/package preparation workflow without publishing.
+
+## December 22 update
+
+- Product-offer pricing now detects an explicitly marked regular/strikethrough price below the active price in the same sampled offer and currency. It does not compare separate variant offers or infer the price customers see; ambiguous pairs and qualifying conditions call for manual review and are excluded from measured coverage.
+- Added 13 sanitized regression cases (217 unit/integration tests passed). The rule count remains 76. The merchant checklist now explains how to verify compare-at display separately. Windows production build, typecheck, lint, formatting, documentation links and four production browser checks passed.
 
 ## December 21 update
 

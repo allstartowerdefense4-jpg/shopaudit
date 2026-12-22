@@ -23,10 +23,18 @@ type Definition = Pick<
   fix: string;
   shopify: string;
   selector?: string;
+  manualReviewUnmeasured?: boolean;
   check: Check;
 };
 
-export function pageRule({ check, selector, fix, shopify, ...metadata }: Definition): AuditRule {
+export function pageRule({
+  check,
+  selector,
+  fix,
+  shopify,
+  manualReviewUnmeasured,
+  ...metadata
+}: Definition): AuditRule {
   return {
     ...metadata,
     recommendation: fix,
@@ -57,7 +65,12 @@ export function pageRule({ check, selector, fix, shopify, ...metadata }: Definit
         const reason = pages.length
           ? "Required evidence was unavailable in the sample."
           : "No successful HTML pages were crawled.";
-        return { status: "unknown", summary: reason, unknownReason: reason };
+        return {
+          status: "unknown",
+          summary: reason,
+          unknownReason: reason,
+          manualReviewRequired: manualReviewUnmeasured || undefined,
+        };
       }
       if (!checked)
         return {
@@ -66,14 +79,25 @@ export function pageRule({ check, selector, fix, shopify, ...metadata }: Definit
         };
       const passed = checked - evidence.length;
       return {
-        status: evidence.length ? "fail" : "pass",
+        status: evidence.length
+          ? "fail"
+          : unmeasured && manualReviewUnmeasured
+            ? "unknown"
+            : "pass",
         summary:
           `${passed} of ${checked} applicable page(s) passed.` +
           (unmeasured ? ` ${unmeasured} unmeasured page(s) excluded.` : ""),
         checkedCount: checked,
         passedCount: passed,
         failedCount: evidence.length,
-        manualReviewRequired: Boolean(evidence.length && metadata.assessment === "heuristic"),
+        manualReviewRequired: Boolean(
+          (unmeasured && manualReviewUnmeasured) ||
+          (evidence.length && metadata.assessment === "heuristic"),
+        ),
+        unknownReason:
+          !evidence.length && unmeasured && manualReviewUnmeasured
+            ? "Some applicable pages require manual review."
+            : undefined,
         evidence,
       };
     },

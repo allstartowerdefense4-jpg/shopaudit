@@ -1,5 +1,6 @@
 import type { ParsedPage } from "../crawl/types.js";
 import { pageRule, UNMEASURED } from "./pageRule.js";
+import { compareOfferPrices } from "./compareOfferPrices.js";
 import { evaluateOfferCurrencies } from "./offerCurrency.js";
 import { evaluateRequestedVariant } from "./requestedVariant.js";
 import { hasType, objects, schema } from "./structuredData.js";
@@ -162,16 +163,17 @@ export const catalogRules = [
   pageRule({
     ...offerMeta,
     id: "shopify-offer-prices",
+    manualReviewUnmeasured: true,
     name: "Product offer prices",
     assessment: "confirmed",
     severity: "high",
     description:
-      "Checks every sampled Product offer for nonnegative decimal prices, including priceSpecification and aggregate ranges.",
+      "Checks sampled Product offers for numeric prices, aggregate ranges, and explicitly marked same-currency strikethrough prices within one offer.",
     whyItMatters:
       "Currency symbols, localized separators and inverted ranges can make a feed price unreadable.",
-    fix: "Output numeric amounts without symbols and ensure lowPrice never exceeds highPrice.",
-    check: (page) =>
-      offerCheck(
+    fix: "Output numeric amounts without symbols, ensure lowPrice never exceeds highPrice, and verify that a marked regular price is not below its active price. Verify storefront display separately.",
+    check: (page) => {
+      const base = offerCheck(
         page,
         (offer) => {
           if (hasType(offer, "AggregateOffer") || "lowPrice" in offer) {
@@ -186,7 +188,13 @@ export const catalogRules = [
           return objects(offer.priceSpecification).some((p) => validPrice(p.price));
         },
         "missing, invalid or inverted price",
-      ),
+      );
+      if (base !== undefined) return base;
+      const comparisons = schema(page).offers.map(compareOfferPrices);
+      if (comparisons.includes("inverted"))
+        return "A sampled offer declares a strikethrough price below its active price in the same currency. Verify the actual product variant and market display.";
+      if (comparisons.includes("unknown")) return UNMEASURED;
+    },
   }),
   {
     ...offerMeta,
