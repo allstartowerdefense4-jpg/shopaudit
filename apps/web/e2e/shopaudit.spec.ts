@@ -94,3 +94,52 @@ test("saved report imports and theme preference survive a page reload", async ({
   await page.getByRole("button", { name: /History \(1\)/ }).click();
   await expect(panel.getByRole("button", { name: /rename/i })).toBeVisible();
 });
+
+test("tester ticket previews and copies only safe fields, with manual fallback", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    let value = "";
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          value = text;
+        },
+        readText: async () => value,
+      },
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open example report" }).click();
+  await page.getByRole("button", { name: /Product Structured Data & Availability Schema/ }).click();
+  await page.getByText("Privacy-safe tester ticket", { exact: true }).click();
+  const preview = page.getByLabel("Tester ticket preview");
+  const text = await preview.inputValue();
+  expect(text).toContain("Rule: shopify-product-schema");
+  expect(text).not.toContain("example-store.myshopify.com");
+  expect(text).not.toContain("offers.availability");
+  const button = page.getByRole("button", { name: "Copy tester ticket" });
+  await button.click();
+  await expect(page.getByText("Copied", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async () => {
+          throw new Error("Denied");
+        },
+      },
+    });
+  });
+  await button.click();
+  await expect(page.getByText("Select and copy the text manually.")).toBeVisible();
+  await expect(preview).toHaveValue(text);
+  await preview.selectText();
+  expect(
+    await preview.evaluate((element: HTMLTextAreaElement) =>
+      element.value.slice(element.selectionStart, element.selectionEnd),
+    ),
+  ).toBe(text);
+});

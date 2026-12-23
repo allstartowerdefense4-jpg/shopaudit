@@ -44,6 +44,10 @@ Before launch, compare the product page and linked shipping policy for the same 
 
 For a sale, check the sale and compare-at price for the same product option and market in your storefront preview. ShopAudit can flag an inverted explicit strikethrough/active price pair within one structured-data offer in the same currency; ambiguous pairs require manual review. A markup pass is not proof of the displayed sale or the amount charged at checkout.
 
+### Share a finding with a maintainer
+
+Open a built-in finding, expand **Privacy-safe tester ticket**, and preview the exact text before selecting **Copy tester ticket**. If clipboard access is denied, select and copy the preview manually. This local-only ticket excludes storefront URLs, report text, raw evidence, titles, identifiers and timestamps. The build revision and scan mode are explicitly unknown because imported reports do not establish them. Fill in reproduction steps and expected/observed results with synthetic or authorized examples, and review your edits before sharing. This is not a report anonymizer; ordinary JSON, evidence and fix exports may contain storefront details.
+
 ## Install from source
 
 Use Git and a current patch of Node.js 24 with npm. Commands assume the repository root unless noted. If reviewing a feature branch, switch to that branch after cloning. Use the pnpm version pinned in [package.json](package.json); don't substitute `npm install` for the workspace install.

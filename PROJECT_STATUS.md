@@ -1,6 +1,6 @@
 # ShopAudit project status
 
-Updated 2026-12-22. The existing release remains on `main`; the platform candidate is on `feature/shopaudit-platform-upgrade`. See [development plan](DEVELOPMENT_PLAN.md), [release checklist](docs/RELEASE_CHECKLIST.md), and [run instructions](README.md).
+Updated 2026-12-23. The existing release remains on `main`; the platform candidate is on `feature/shopaudit-platform-upgrade`. See [development plan](DEVELOPMENT_PLAN.md), [release checklist](docs/RELEASE_CHECKLIST.md), and [run instructions](README.md).
 
 ## What works in the candidate
 
@@ -9,6 +9,11 @@ Updated 2026-12-22. The existing release remains on `main`; the platform candida
 - **Dashboard:** new desktop/mobile landing and dashboard, examples, live progress and cancel/retry, merchant/developer guidance, sortable inventory, previews, task completion, comparisons, and importable local history.
 - **Reports and CI:** branded PDF, JSON, CSV, Markdown and offline HTML; CLI flags/config/list-rules; reusable action with artifacts, comparison and a severity gate.
 - **Maintainer setup:** frozen installs, Playwright end-to-end checks, a documentation link check, a Linux Docker CI smoke job and a manual source/package preparation workflow without publishing.
+
+## December 23 update
+
+- Added a local-only, single-finding tester ticket with a strict registry/status/page-type/browser-state allowlist, a read-only exact preview, clipboard copy and manual fallback. It excludes raw report fields, and does not submit anything. Build revision and scan mode stay explicitly unknown rather than trusting imported data. The price check links only to a static synthetic test.
+- Added five unit cases, including exact rule registry parity and nested private-data injection, plus a browser regression for clipboard success and failure. 222 unit/integration tests and five production browser checks passed; build, types, lint, documentation links and formatting (Windows line endings normalized by the checker) passed.
 
 ## December 22 update
 

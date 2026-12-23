@@ -153,7 +153,9 @@ function Findings({ report, technical }: { report: AuditReport; technical: boole
         </div>
       </div>
       {rules.length ? (
-        rules.map((rule) => <RuleCard key={rule.id} rule={rule} technical={technical} />)
+        rules.map((rule) => (
+          <RuleCard key={rule.id} rule={rule} report={report} technical={technical} />
+        ))
       ) : (
         <p className="panel p-7 text-center text-sm muted">
           No matching checks. Try a shorter search or reset the filters.
@@ -362,6 +364,7 @@ export function ReportDashboard({
             <RuleCard
               key={rule.id}
               rule={rule}
+              report={report}
               technical={technical}
               done={completed.includes(rule.id)}
               onToggle={() =>

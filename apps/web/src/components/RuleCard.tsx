@@ -9,8 +9,9 @@ import {
   HelpCircle,
   MinusCircle,
 } from "lucide-react";
-import type { RuleResult } from "@shopaudit/shared";
+import type { AuditReport, RuleResult } from "@shopaudit/shared";
 import { fixGuide } from "./fixGuide";
+import { buildTesterTicket } from "../lib/testerTicket";
 
 const badges = {
   critical: "bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-200",
@@ -50,11 +51,13 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
 
 export function RuleCard({
   rule,
+  report,
   technical = false,
   done,
   onToggle,
 }: {
   rule: RuleResult;
+  report: AuditReport;
   technical?: boolean;
   done?: boolean;
   onToggle?: () => void;
@@ -62,6 +65,7 @@ export function RuleCard({
   const [expanded, setExpanded] = useState(false);
   const id = useId();
   const guide = fixGuide(rule);
+  const ticket = expanded ? buildTesterTicket(report, rule) : null;
   const { title, icon: Icon, color } = statuses[rule.status];
   const failing = rule.status === "fail";
   const urls = [...new Set(rule.affectedUrls)];
@@ -236,6 +240,23 @@ export function RuleCard({
                 <p className="muted">No evidence items were recorded.</p>
               )}
             </details>
+            {ticket && (
+              <details className="rule pt-3">
+                <summary className="font-semibold">Privacy-safe tester ticket</summary>
+                <p className="my-2 muted">
+                  Preview only the allowlisted fields below. No store URLs or evidence are included.
+                  Add only sanitized details before sharing. Nothing is submitted automatically.
+                </p>
+                <textarea
+                  aria-label="Tester ticket preview"
+                  className="field mb-3 w-full resize-y font-mono text-xs"
+                  rows={12}
+                  readOnly
+                  value={ticket}
+                />
+                <CopyButton label="Copy tester ticket" value={ticket} />
+              </details>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-2">
               {failing && <CopyButton label="Copy fix" value={snippet} />}
               <a

@@ -42,7 +42,7 @@ async function evaluate(offers: unknown) {
   return runRule({ pages: [productPage(offers)] } as AuditContext, rule);
 }
 it("flags inverted strikethrough markup within the same offer and currency", async () => {
-  const result = await evaluate(offer(79.99, regular(31)));
+  const result = await evaluate(offer(40, regular(30)));
   expect(result).toMatchObject({ status: "fail", checkedCount: 1, failedCount: 1 });
   expect(result.evidence[0].detail).toContain("same currency");
 });
@@ -64,7 +64,7 @@ it("does not combine offers for different variants", async () => {
   ).toMatchObject({ status: "unknown" });
 });
 it.each([
-  ["different currencies", offer(79, regular(31, "USD"))],
+  ["different currencies", offer(40, regular(30, "USD"))],
   ["multiple regular prices", offer(79, regular(31), regular(99))],
   ["member tier", offer(79, regular(31, "CAD", { validForMemberTier: "Gold" }))],
   ["quantity basis", offer(79, regular(31, "CAD", { referenceQuantity: { value: 2 } }))],
