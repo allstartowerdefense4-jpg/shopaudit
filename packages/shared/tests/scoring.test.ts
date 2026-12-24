@@ -81,3 +81,77 @@ describe("Scoring methodology & report comparison", () => {
     expect(diff.overallDelta).toBeGreaterThan(0);
   });
 });
+
+describe("previously affected pages in newly passing rules", () => {
+  const A = "https://example.test/products/canvas-tote",
+    B = "https://example.test/products/b";
+  const rule = makeRule({
+    id: "shopify-product-schema",
+    category: "shopify",
+    severity: "high",
+    status: "fail",
+    affectedUrls: [A],
+    summary: "Missing offers.availability",
+  });
+  const base = {
+    id: "old",
+    rules: [rule],
+    score: calculateScoreBreakdown([rule]),
+    pages: [{ url: A, finalUrl: A }],
+  } as AuditReport;
+  function compare(
+    pages: Array<{ url: string; finalUrl: string }>,
+    affectedUrls: unknown = [A],
+    status: RuleResult["status"] = "pass",
+  ) {
+    const current = {
+      ...base,
+      rules: [
+        { ...rule, status, checkedCount: 1, passedCount: 1, failedCount: 0, affectedUrls: [] },
+      ],
+      pages,
+    } as AuditReport;
+    return compareReports(
+      { ...base, rules: [{ ...rule, affectedUrls: affectedUrls as string[] }] },
+      current,
+    );
+  }
+  it.each([
+    ["other product", B, B, "not_listed"],
+    ["redirect home", A, "https://example.test/", "redirected"],
+    ["requested alias ends at original", B, A, "listed"],
+    ["same sample", A, A, "listed"],
+    ["different variant", A + "?variant=2", A + "?variant=2", "not_listed"],
+  ])("records inventory, never proof of repair: %s", (_label, url, finalUrl, sample) => {
+    const result = compare([{ url, finalUrl }]);
+    expect(result.newlyPassed.map((r) => r.id)).toEqual([rule.id]);
+    expect(result.pageRechecks).toEqual([{ ruleId: rule.id, url: A, sample }]);
+    expect(result.warnings?.join(" ")).toContain("not verified");
+  });
+  it("tracks old URLs separately with partial coverage, duplicates and invalid identities", () => {
+    const result = compare(
+      [{ url: B, finalUrl: B }],
+      [A, B, A, "not a URL", "https://user:secret@example.test/"],
+    );
+    expect(result.pageRechecks).toEqual([
+      { ruleId: rule.id, url: A, sample: "not_listed" },
+      { ruleId: rule.id, url: B, sample: "listed" },
+      { ruleId: rule.id, url: null, sample: "unknown" },
+    ]);
+  });
+  it("keeps legacy inventories and missing/malformed URL lists unknown", () => {
+    expect(compare([]).pageRechecks?.[0].sample).toBe("unknown");
+    for (const value of [[], null, "legacy"])
+      expect(compare([], value).pageRechecks).toEqual([
+        { ruleId: rule.id, url: null, sample: "unknown" },
+      ]);
+  });
+  it("does not turn an unavailable, inapplicable or removed rule into a repair", () => {
+    for (const status of ["unknown", "not_applicable"] as const)
+      expect(compare([], [A], status).pageRechecks).toEqual([]);
+    const changed = compareReports(base, { ...base, rules: [] });
+    expect(changed.newlyPassed).toEqual([]);
+    expect(changed.pageRechecks).toEqual([]);
+    expect(changed.warnings?.join(" ")).toContain("rule set changed");
+  });
+});

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, GitCompare, Minus } from "lucide-react";
 import type { AuditReport } from "@shopaudit/shared";
-import { compareReports } from "@shopaudit/shared/scoring";
+import { compareReports, SAMPLE_LABELS } from "@shopaudit/shared/scoring";
 
 interface ComparisonViewProps {
   currentReport: AuditReport;
@@ -55,13 +55,6 @@ export function ComparisonView({ currentReport, history }: ComparisonViewProps) 
     );
   if (baseline.crawl.playwrightUsed !== currentReport.crawl.playwrightUsed)
     warnings.push("Browser checks were enabled for only one audit.");
-  const scope = (r: AuditReport) =>
-    r.rules
-      .map((rule) => rule.id)
-      .sort()
-      .join("|");
-  if (scope(baseline) !== scope(currentReport))
-    warnings.push("The rule set changed. Only shared checks can be compared.");
   const points = [...candidates, currentReport]
     .filter((h) => h.score.methodologyVersion === currentReport.score.methodologyVersion)
     .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
@@ -169,12 +162,24 @@ export function ComparisonView({ currentReport, history }: ComparisonViewProps) 
         ))}
       </div>
 
+      {!!comparison.pageRechecks?.length && (
+        <details className="panel p-4">
+          <summary className="font-semibold">Previously affected pages to recheck</summary>
+          <ul className="mt-2 space-y-2 break-words text-sm">
+            {comparison.pageRechecks.map((p) => (
+              <li key={JSON.stringify([p.ruleId, p.url])}>
+                {p.ruleId}: {p.url ?? "URL unknown"}. {SAMPLE_LABELS[p.sample]}.
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <div className="grid gap-4 md:grid-cols-3">
         <ComparisonList
-          title={`Newly Passed (${comparison.newlyPassed.length})`}
+          title={`Rules now passing in the sample (${comparison.newlyPassed.length})`}
           tone="emerald"
           items={comparison.newlyPassed.map((r) => ({ id: r.id, name: r.name, sub: r.summary }))}
-          emptyText="No newly fixed rules compared to baseline."
+          emptyText="No rules changed from failing to passing."
         />
         <ComparisonList
           title={`Newly Failed (${comparison.newlyFailed.length})`}

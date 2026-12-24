@@ -1,6 +1,6 @@
 # ShopAudit project status
 
-Updated 2026-12-23. The existing release remains on `main`; the platform candidate is on `feature/shopaudit-platform-upgrade`. See [development plan](DEVELOPMENT_PLAN.md), [release checklist](docs/RELEASE_CHECKLIST.md), and [run instructions](README.md).
+Updated 2026-12-24. The existing release remains on `main`; the platform candidate is on `feature/shopaudit-platform-upgrade`. See [development plan](DEVELOPMENT_PLAN.md), [release checklist](docs/RELEASE_CHECKLIST.md), and [run instructions](README.md).
 
 ## What works in the candidate
 
@@ -9,6 +9,12 @@ Updated 2026-12-23. The existing release remains on `main`; the platform candida
 - **Dashboard:** new desktop/mobile landing and dashboard, examples, live progress and cancel/retry, merchant/developer guidance, sortable inventory, previews, task completion, comparisons, and importable local history.
 - **Reports and CI:** branded PDF, JSON, CSV, Markdown and offline HTML; CLI flags/config/list-rules; reusable action with artifacts, comparison and a severity gate.
 - **Maintainer setup:** frozen installs, Playwright end-to-end checks, a documentation link check, a Linux Docker CI smoke job and a manual source/package preparation workflow without publishing.
+
+## December 24 update
+
+- Compare separates aggregate fail-to-pass transitions from repairs. The dashboard, CLI and Action no longer call a page fixed based on a different sample. The comparison lists old affected URLs for recheck and notes redirects or missing sample evidence without making network requests.
+- Current reports do not record explicit per-page pass outcomes. Even an identical final URL in a later crawl does not verify a fix.
+- Windows verification: 231 unit/integration tests and six browser regressions against both production and development builds passed. No additional rule, score change or live-store access.
 
 ## December 23 update
 

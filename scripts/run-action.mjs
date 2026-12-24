@@ -51,12 +51,17 @@ function summary(report, gated) {
   if (comparison) {
     lines.push(
       "",
-      `Score change: ${number(comparison.overallDelta)} | Newly failing: ${number(comparison.newlyFailed.length)} | Resolved: ${number(comparison.newlyPassed.length)}`,
+      `Score change: ${number(comparison.overallDelta)} | Newly failing: ${number(comparison.newlyFailed.length)} | Rules now passing in the sample: ${number(comparison.newlyPassed.length)}`,
     );
+    if (comparison.newlyPassed.length)
+      lines.push(
+        "",
+        "Repairs on previously affected pages are not verified. See the JSON report for pages to recheck.",
+      );
     if (comparison.warnings?.length)
       lines.push(
         "",
-        "Comparison conditions differ. Read the warnings in the report before interpreting changes.",
+        "Comparison notes are available. Read the warnings in the report before interpreting changes.",
       );
   }
   return lines.join("\n") + "\n";

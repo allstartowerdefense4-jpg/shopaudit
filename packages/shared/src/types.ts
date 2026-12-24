@@ -195,6 +195,13 @@ export interface AuditReport {
   limitations: string[];
 }
 
+/** Page inventory context only; none of these statuses verifies a rule-level repair. */
+export interface PageRecheck {
+  ruleId: string;
+  url: string | null;
+  sample: "listed" | "redirected" | "not_listed" | "unknown";
+}
+
 export interface AuditComparison {
   baselineId: string;
   currentId: string;
@@ -203,7 +210,9 @@ export interface AuditComparison {
   currentDate: string;
   overallDelta: number | null;
   categoryDeltas: Record<AuditCategory, number | null>;
+  /** Aggregate transitions only, never a count of verified page repairs. */
   newlyPassed: RuleResult[];
+  pageRechecks?: PageRecheck[];
   newlyFailed: RuleResult[];
   unchangedFailed: RuleResult[];
   persistentUnknown: RuleResult[];

@@ -171,3 +171,27 @@ describe("ShopAudit CLI", () => {
     expect(output.err).not.toContain("private-key");
   });
 });
+
+it("explains a fail-to-pass baseline in the terminal without claiming a repair", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "shopaudit-recheck-"));
+  onTestFinished(() => rm(dir, { recursive: true, force: true }));
+  const before = join(dir, "base.json"),
+    old = structuredClone(MOCK_REPORT);
+  await writeFile(before, JSON.stringify(old));
+  const current = structuredClone(old);
+  current.rules[0] = {
+    ...current.rules[0],
+    status: "pass",
+    affectedUrls: [],
+    failedCount: 0,
+    passedCount: 1,
+    summary: "Now passing",
+  };
+  const { run, audit, output } = harness();
+  audit.mockResolvedValueOnce(current);
+  expect(await run([url, "--compare", before])).toBe(0);
+  expect(output.out).toContain("Rule now passing in the sample");
+  expect(output.out).toContain("Repairs on previously affected pages are not verified");
+  expect(output.out).toContain(old.rules[0].affectedUrls[0]);
+  expect(output.out).not.toContain("Resolved:");
+});

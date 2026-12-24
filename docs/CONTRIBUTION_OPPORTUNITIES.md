@@ -15,7 +15,7 @@ These are proposals, not filed issues, commitments, or claims of user demand. Ch
 6. **Localized product copy heuristics.** Evaluate the description-length rule against languages without whitespace-delimited words. Compare candidate segmentation against reviewed short and long examples; avoid treating an unsupported language as a failure.
 7. **Responsive image candidate testing.** Add fixtures for multiple `picture` sources, media conditions, and density descriptors. Distinguish declared candidate widths from the image a browser actually chose at two viewport sizes.
 8. **Redirect evidence for theme migrations.** Retain a bounded summary of already-validated redirects and show source, final destination, and hop count. Keep credentials and sensitive query values out of reports and preserve all network limits.
-9. **Comparison by page, not just by rule.** For the same failing rule in two reports, show URLs that were fixed, introduced, or not resampled. An unsampled URL must never be counted as resolved.
+9. **Comparison by page, not just by rule.** Compare already lists old affected URLs to recheck when a rule starts passing. A future improvement is explicit per-page rule outcomes, including for rules that still fail elsewhere; only comparable measurements could verify individual repairs.
 10. **Right-to-left report support.** Build a small mixed Arabic and English fixture and check reading order, wrapped URLs, font support, and copyable text in exported PDFs. Document any font license and size impact.
 
 ## Dashboard and integrations

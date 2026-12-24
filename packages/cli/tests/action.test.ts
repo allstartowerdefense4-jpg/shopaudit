@@ -35,6 +35,7 @@ describe("GitHub Action wrapper", () => {
       expect(args).toContain("--no-browser");
       const comparison = {
         ...compareReports(MOCK_REPORT, MOCK_REPORT),
+        newlyPassed: [MOCK_REPORT.rules[0]],
         warnings: ["do not render untrusted content"],
       };
       writeFileSync(
@@ -47,7 +48,10 @@ describe("GitHub Action wrapper", () => {
     const summary = readFileSync(env.GITHUB_STEP_SUMMARY, "utf8");
     expect(summary).toContain("Severity threshold reached");
     expect(summary).toContain("Score change: 0");
-    expect(summary).toContain("Comparison conditions differ");
+    expect(summary).toContain("Comparison notes are available");
+    expect(summary).toContain("Rules now passing in the sample: 1");
+    expect(summary).toContain("Repairs on previously affected pages are not verified");
+    expect(summary).not.toMatch(/resolved/i);
     expect(summary).not.toContain("untrusted content");
     expect(summary).not.toContain(MOCK_REPORT.finalUrl);
     expect(readFileSync(env.GITHUB_OUTPUT, "utf8")).toMatch(/^report-path=.+report\.json\n$/);

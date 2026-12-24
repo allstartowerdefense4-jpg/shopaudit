@@ -1,4 +1,5 @@
 import { stripVTControlCharacters } from "node:util";
+import { RECHECK_NOTICE, SAMPLE_LABELS } from "@shopaudit/shared/scoring";
 import type { AuditComparison, AuditReport, RuleSeverity } from "@shopaudit/shared";
 
 // Treat storefront text and paths as data rather than terminal control sequences.
@@ -16,8 +17,15 @@ export function formatComparison(c: AuditComparison): string {
       .map(([category, value]) => `${category}: ${delta(value)}`)
       .join(" | ")}`,
     `  Newly passed: ${c.newlyPassed.length} | Newly failed: ${c.newlyFailed.length} | Unchanged failures: ${c.unchangedFailed.length}`,
-    ...c.newlyPassed.map((r) => `  Resolved: ${plain(r.name)}`),
+    ...c.newlyPassed.map((r) => `  Rule now passing in the sample: ${plain(r.name)}`),
+    ...(c.pageRechecks ?? []).map(
+      (p) =>
+        `  Recheck ${plain(p.ruleId)}: ${plain(p.url ?? "URL unknown")}. ${SAMPLE_LABELS[p.sample]}.`,
+    ),
     ...c.newlyFailed.map((r) => `  New: ${plain(r.name)}`),
+    ...(c.newlyPassed.length && !c.warnings?.includes(RECHECK_NOTICE)
+      ? [`  Note: ${RECHECK_NOTICE}`]
+      : []),
     ...(c.warnings ?? []).map((w) => `  Note: ${plain(w)}`),
   ];
   return lines.join("\n");

@@ -3,6 +3,7 @@ import type {
   AuditComparison,
   AuditReport,
   CategoryScore,
+  PageRecheck,
   RuleResult,
   RuleSeverity,
   RuleStatus,
@@ -143,6 +144,25 @@ export function calculateScoreBreakdown(rules: RuleResult[]): ScoreBreakdown {
   };
 }
 
+export const RECHECK_NOTICE =
+  "A rule now passes in the sample. Repairs on previously affected pages are not verified.";
+export const SAMPLE_LABELS: Record<PageRecheck["sample"], string> = {
+  listed: "Listed in the new sample; rule result for this page is unknown",
+  redirected: "Redirected to a different URL in the new sample",
+  not_listed: "Not listed in the new page sample",
+  unknown: "Page or sample identity unavailable",
+};
+
+function reportUrl(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  try {
+    const u = new URL(value);
+    return /^https?:$/.test(u.protocol) && !u.username && !u.password ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
 export function compareReports(baseline: AuditReport, current: AuditReport): AuditComparison {
   const baselineMap = new Map(baseline.rules.map((r) => [r.id, r]));
   const newlyPassed: RuleResult[] = [];
@@ -150,11 +170,39 @@ export function compareReports(baseline: AuditReport, current: AuditReport): Aud
   const unchangedFailed: RuleResult[] = [];
   const persistentUnknown: RuleResult[] = [];
 
+  const pageRechecks: PageRecheck[] = [];
+  const finals = new Set<string>(),
+    redirected = new Set<string>();
+  let completeInventory = Boolean(current.pages?.length);
+  for (const page of current.pages ?? []) {
+    const final = reportUrl(page.finalUrl),
+      requested = reportUrl(page.url);
+    if (final) finals.add(final);
+    else completeInventory = false;
+    if (requested && final && requested !== final) redirected.add(requested);
+  }
+
   for (const cur of current.rules) {
     const prev = baselineMap.get(cur.id);
     if (!prev) continue;
     if (prev.status === "fail" && cur.status === "pass") {
       newlyPassed.push(cur);
+      const affected = new Set(
+        (Array.isArray(prev.affectedUrls) ? prev.affectedUrls : []).map(reportUrl),
+      );
+      if (!affected.size) affected.add(null);
+      for (const url of affected) {
+        const sample = !url
+          ? "unknown"
+          : finals.has(url)
+            ? "listed"
+            : redirected.has(url)
+              ? "redirected"
+              : completeInventory
+                ? "not_listed"
+                : "unknown";
+        pageRechecks.push({ ruleId: cur.id, url, sample });
+      }
     } else if (prev.status !== "fail" && cur.status === "fail") {
       newlyFailed.push(cur);
     } else if (prev.status === "fail" && cur.status === "fail") {
@@ -165,6 +213,12 @@ export function compareReports(baseline: AuditReport, current: AuditReport): Aud
   }
 
   const warnings: string[] = [];
+  if (pageRechecks.length) warnings.push(RECHECK_NOTICE);
+  if (
+    baselineMap.size !== current.rules.length ||
+    current.rules.some((r) => !baselineMap.has(r.id))
+  )
+    warnings.push("The rule set changed. Only shared checks can be compared.");
   const sameMethod = baseline.score.methodologyVersion === current.score.methodologyVersion;
   if (!sameMethod)
     warnings.push("Scoring methodology differs; numerical score deltas are unavailable.");
@@ -197,6 +251,7 @@ export function compareReports(baseline: AuditReport, current: AuditReport): Aud
     overallDelta,
     categoryDeltas,
     newlyPassed,
+    pageRechecks,
     newlyFailed,
     unchangedFailed,
     persistentUnknown,

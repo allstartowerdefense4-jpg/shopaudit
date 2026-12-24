@@ -1,6 +1,8 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+
+import type { AuditReport } from "@shopaudit/shared";
 
 const screenshotDir = process.env.SHOPAUDIT_SCREENSHOT_DIR;
 
@@ -142,4 +144,46 @@ test("tester ticket previews and copies only safe fields, with manual fallback",
       element.value.slice(element.selectionStart, element.selectionEnd),
     ),
   ).toBe(text);
+});
+
+test("Compare keeps a missing product page on the recheck list", async ({ page }) => {
+  const before = JSON.parse(readFileSync("examples/sample-report.json", "utf8")) as AuditReport;
+  const current = structuredClone(before);
+  current.id = "compare-current";
+  current.createdAt = "2026-12-24T10:00:00Z";
+  const pageA = current.pages.find((p) => p.finalUrl.endsWith("/products/canvas-tote"))!;
+  pageA.url = pageA.finalUrl = "https://example-store.myshopify.com/products/other";
+  const rule = current.rules.find((r) => r.id === "shopify-product-schema")!;
+  Object.assign(rule, {
+    status: "pass",
+    summary: "The other product passed",
+    checkedCount: 1,
+    passedCount: 1,
+    failedCount: 0,
+    passRatio: 1,
+    affectedUrls: [],
+    evidence: [],
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: /History \(0\)/ }).click();
+  const history = page.getByRole("region", { name: "Local audit history" });
+  await history.getByLabel("Import JSON file").setInputFiles({
+    name: "compare.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify([
+        { report: before, name: "Before scan" },
+        { report: current, name: "After scan" },
+      ]),
+    ),
+  });
+  await history.getByRole("button", { name: /^After scan/ }).click();
+  await page.getByRole("button", { name: "Compare", exact: true }).click();
+  await expect(
+    page.getByText(/Repairs on previously affected pages are not verified/),
+  ).toBeVisible();
+  await page.getByText("Previously affected pages to recheck", { exact: true }).click();
+  await expect(
+    page.getByText(/products\/canvas-tote.*Not listed in the new page sample/),
+  ).toBeVisible();
 });

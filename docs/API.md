@@ -101,3 +101,7 @@ Send a JSON object containing only the complete `report` property from a trusted
 ### GET /api/health
 
 Returns `{ "status": "ok", "service": "shopaudit-web" }`. This is a process health check, not a live audit or a Chromium readiness test.
+
+### Comparing reports with different samples
+
+`compareReports(baseline, current).newlyPassed` counts rules that changed from fail to pass, not fixes to individual pages. The accompanying `pageRechecks` lists those rules' previously affected URLs. It distinguishes a URL listed as a final destination, redirected elsewhere, not listed in the new sample, or unknown. Even the same URL and checked count do not establish that the rule measured that page again. Recheck the original page and finding before marking a repair complete. No extra page requests are made.
