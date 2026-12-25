@@ -50,13 +50,24 @@ Open a built-in finding, expand **Privacy-safe tester ticket**, and preview the 
 
 ## Install from source
 
-Use Git and a current patch of Node.js 24 with npm. Commands assume the repository root unless noted. If reviewing a feature branch, switch to that branch after cloning. Use the pnpm version pinned in [package.json](package.json); don't substitute `npm install` for the workspace install.
+Use Git and a current patch of Node.js 24 with npm. Use the pnpm version pinned in the checkout's [package.json](package.json); don't substitute `npm install` for the workspace install.
+
+**Pick a checkout first.** To try the dashboard and example shown above, run these commands in PowerShell, macOS Terminal or a Linux shell:
+
+```sh
+git clone --branch feature/shopaudit-platform-upgrade https://github.com/allstartowerdefense4-jpg/shopaudit.git shopaudit-candidate
+cd shopaudit-candidate
+git branch --show-current
+git rev-parse HEAD
+```
+
+The branch should be `feature/shopaudit-platform-upgrade`. If you're testing a particular change, compare the printed commit with the revision you were given **before installing dependencies**. For the default release instead, use `git clone https://github.com/allstartowerdefense4-jpg/shopaudit.git` and `cd shopaudit`; the branch should be `main`. If you already have a checkout, run the two Git checks there. A matching package version alone does not identify the branch.
+
+From that same directory, follow the commands for your operating system. If `pnpm --version` (`pnpm.cmd --version` on Windows) already prints `12.29.0`, skip the global pnpm installation step.
 
 ### Windows (PowerShell)
 
 ```powershell
-git clone https://github.com/allstartowerdefense4-jpg/shopaudit.git
-Set-Location shopaudit
 node --version
 npm.cmd install --global pnpm@12.29.0
 pnpm.cmd install --frozen-lockfile
@@ -71,8 +82,6 @@ If PowerShell blocks script shims, keep using `pnpm.cmd` in place of `pnpm` belo
 Install Git and Node.js first. Use a user-owned Node installation so installing the package manager doesn't require elevated permissions.
 
 ```sh
-git clone https://github.com/allstartowerdefense4-jpg/shopaudit.git
-cd shopaudit
 node --version
 npm install --global pnpm@12.29.0
 pnpm install --frozen-lockfile
@@ -85,8 +94,6 @@ pnpm dev
 Check your distribution's Node.js version first. For optional browser checks, Chromium also needs system libraries; see [troubleshooting](docs/TROUBLESHOOTING.md).
 
 ```sh
-git clone https://github.com/allstartowerdefense4-jpg/shopaudit.git
-cd shopaudit
 node --version
 npm install --global pnpm@12.29.0
 pnpm install --frozen-lockfile
@@ -94,7 +101,7 @@ pnpm build
 pnpm dev
 ```
 
-The dashboard listens at [127.0.0.1:3000](http://127.0.0.1:3000). For a local production run, stop development mode, run `pnpm build`, then `pnpm --filter @shopaudit/web start`. Build again after changing a workspace library.
+Open [127.0.0.1:3000](http://127.0.0.1:3000) and select **Open example report** for a first-run check that does not crawl a store. For a local production run, stop development mode, run `pnpm build`, then `pnpm --filter @shopaudit/web start`. Build again after changing a workspace library.
 
 To opt into headless Chromium timings and axe accessibility checks, run this in the same environment as the audit process:
 

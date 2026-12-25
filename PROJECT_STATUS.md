@@ -1,6 +1,6 @@
 # ShopAudit project status
 
-Updated 2026-12-24. The existing release remains on `main`; the platform candidate is on `feature/shopaudit-platform-upgrade`. See [development plan](DEVELOPMENT_PLAN.md), [release checklist](docs/RELEASE_CHECKLIST.md), and [run instructions](README.md).
+Updated 2026-12-25. The existing release remains on `main`; the platform candidate is on `feature/shopaudit-platform-upgrade`. See [development plan](DEVELOPMENT_PLAN.md), [release checklist](docs/RELEASE_CHECKLIST.md), and [run instructions](README.md).
 
 ## What works in the candidate
 
@@ -9,6 +9,12 @@ Updated 2026-12-24. The existing release remains on `main`; the platform candida
 - **Dashboard:** new desktop/mobile landing and dashboard, examples, live progress and cancel/retry, merchant/developer guidance, sortable inventory, previews, task completion, comparisons, and importable local history.
 - **Reports and CI:** branded PDF, JSON, CSV, Markdown and offline HTML; CLI flags/config/list-rules; reusable action with artifacts, comparison and a severity gate.
 - **Maintainer setup:** frozen installs, Playwright end-to-end checks, a documentation link check, a Linux Docker CI smoke job and a manual source/package preparation workflow without publishing.
+
+## December 25 update
+
+- A fresh clone following the old source-install blocks landed on `main` (`1fead8f`), not the pictured candidate (`22510f1`). Both checkouts identify as 0.1.0 and pin the same pnpm version. The source guide now selects the checkout once, verifies branch and revision before installation, and takes testers directly to the built-in example.
+- Windows first-run smoke at `22510f1`: a fresh working tree with process-local Node 24.24.0 and pnpm 12.29.0 passed frozen install (220 packages reused from the local pnpm cache) and workspace build. The documented `pnpm.cmd dev` command served loopback; `/api/health` returned HTTP 200 and `status: ok`. Headless Chromium opened the sample report from the landing page with external requests and audit submissions blocked; neither was attempted.
+- This was not a fresh OS or a cold network install. No storefront was scanned, no global tool was changed, and no application, lockfile, Docker or CI configuration changed.
 
 ## December 24 update
 
